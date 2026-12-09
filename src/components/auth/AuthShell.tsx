@@ -52,14 +52,6 @@ function GoogleLogo() {
   );
 }
 
-function GitHubLogo() {
-  return (
-    <svg className="w-4 h-4 shrink-0 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z" />
-    </svg>
-  );
-}
-
 function getPasswordStrength(password: string): {
   score: number;
   label: string;
@@ -99,7 +91,7 @@ function AuthShellInner({ defaultMode }: { defaultMode: AuthMode }) {
 
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
-  const [oauthLoading, setOauthLoading] = useState<"google" | "github" | null>(null);
+  const [oauthLoading, setOauthLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(urlError);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [signedInUser, setSignedInUser] = useState<{
@@ -164,7 +156,7 @@ function AuthShellInner({ defaultMode }: { defaultMode: AuthMode }) {
     localStorage.setItem("aether-theme", next ? "dark" : "light");
   };
 
-  const handleOAuth = async (provider: "google" | "github") => {
+  const handleGoogleOAuth = async () => {
     const supabase = createClient();
     if (!supabase) {
       setErrorMsg("Supabase environment variables are not configured in .env.local.");
@@ -172,32 +164,28 @@ function AuthShellInner({ defaultMode }: { defaultMode: AuthMode }) {
     }
     setErrorMsg(null);
     setSuccessMsg(null);
-    setOauthLoading(provider);
+    setOauthLoading(true);
 
     try {
       const safeNext =
         nextPath.startsWith("/") && !nextPath.startsWith("//") ? nextPath : "/chat";
       const { error } = await supabase.auth.signInWithOAuth({
-        provider,
+        provider: "google",
         options: {
           redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
-          ...(provider === "google"
-            ? {
-                queryParams: {
-                  access_type: "offline",
-                  prompt: "select_account",
-                },
-              }
-            : {}),
+          queryParams: {
+            access_type: "offline",
+            prompt: "select_account",
+          },
         },
       });
       if (error) {
         setErrorMsg(error.message);
-        setOauthLoading(null);
+        setOauthLoading(false);
       }
     } catch (err) {
-      setErrorMsg((err as Error)?.message || `Failed to start ${provider} sign-in.`);
-      setOauthLoading(null);
+      setErrorMsg((err as Error)?.message || "Failed to start Google sign-in.");
+      setOauthLoading(false);
     }
   };
 
@@ -590,43 +578,25 @@ function AuthShellInner({ defaultMode }: { defaultMode: AuthMode }) {
                   </div>
                 )}
 
-                {/* Primary Google OAuth + GitHub OAuth (shown on Sign In & Sign Up) */}
+                {/* Primary Google OAuth (shown on Sign In & Sign Up) */}
                 {(mode === "signin" || mode === "signup") && !otpSent && (
                   <>
                     <div className="space-y-2.5">
                       <button
                         type="button"
-                        disabled={oauthLoading !== null || loading}
-                        onClick={() => handleOAuth("google")}
+                        disabled={oauthLoading || loading}
+                        onClick={handleGoogleOAuth}
                         className="w-full flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-xl bg-white dark:bg-midnight-900 border border-black/15 dark:border-white/15 hover:border-aurora shadow-sm text-sm font-medium transition-all disabled:opacity-60"
                       >
-                        {oauthLoading === "google" ? (
+                        {oauthLoading ? (
                           <Loader2 className="w-4 h-4 animate-spin text-aurora" />
                         ) : (
                           <GoogleLogo />
                         )}
                         <span>
-                          {oauthLoading === "google"
+                          {oauthLoading
                             ? "Redirecting to Google..."
                             : "Continue with Google"}
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={oauthLoading !== null || loading}
-                        onClick={() => handleOAuth("github")}
-                        className="w-full flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/10 dark:border-white/10 hover:border-aurora text-sm font-medium transition-all disabled:opacity-60"
-                      >
-                        {oauthLoading === "github" ? (
-                          <Loader2 className="w-4 h-4 animate-spin text-aurora" />
-                        ) : (
-                          <GitHubLogo />
-                        )}
-                        <span>
-                          {oauthLoading === "github"
-                            ? "Redirecting to GitHub..."
-                            : "Continue with GitHub"}
                         </span>
                       </button>
                     </div>
@@ -854,7 +824,7 @@ function AuthShellInner({ defaultMode }: { defaultMode: AuthMode }) {
                     type="submit"
                     disabled={
                       loading ||
-                      oauthLoading !== null ||
+                      oauthLoading ||
                       (!otpSent && mode !== "signin" && cooldownSec > 0)
                     }
                     className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#4F46E5] to-[#06B6D4] hover:opacity-95 text-white text-sm font-medium shadow-sm transition-all disabled:opacity-50"
