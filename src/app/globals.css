@@ -1,0 +1,209 @@
+@import "katex/dist/katex.min.css";
+@import "highlight.js/styles/github-dark-dimmed.min.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-canvas: #F4F7FB;
+  --bg-surface: rgba(255, 255, 255, 0.72);
+  --bg-elevated: rgba(255, 255, 255, 0.88);
+  --border-subtle: rgba(15, 23, 42, 0.09);
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
+  --accent: #4F46E5;
+  --accent-cyan: #06B6D4;
+}
+
+.dark {
+  --bg-canvas: #090D16;
+  --bg-surface: rgba(15, 22, 36, 0.72);
+  --bg-elevated: rgba(21, 30, 48, 0.86);
+  --border-subtle: rgba(148, 163, 184, 0.14);
+  --text-primary: #F1F5F9;
+  --text-secondary: #94A3B8;
+  --accent: #6366F1;
+  --accent-cyan: #22D3EE;
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+}
+
+.aurora-backdrop {
+  background-image:
+    radial-gradient(600px circle at 12% 10%, rgba(79, 70, 229, 0.08), transparent 60%),
+    radial-gradient(560px circle at 88% 18%, rgba(6, 182, 212, 0.08), transparent 60%);
+}
+
+.dark .aurora-backdrop {
+  background-image:
+    radial-gradient(640px circle at 12% 10%, rgba(99, 102, 241, 0.14), transparent 60%),
+    radial-gradient(580px circle at 88% 18%, rgba(34, 211, 238, 0.10), transparent 60%);
+}
+
+.glass-panel {
+  background: var(--bg-surface);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  border: 1px solid var(--border-subtle);
+}
+
+.glass-elevated {
+  background: var(--bg-elevated);
+  backdrop-filter: blur(26px) saturate(185%);
+  -webkit-backdrop-filter: blur(26px) saturate(185%);
+  border: 1px solid var(--border-subtle);
+}
+
+@keyframes aether-orbit {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(1.07); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+
+.animate-orbit {
+  animation: aether-orbit 3.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+/* Modern Technical Markdown Prose */
+.prose-aether p { margin-bottom: 0.9rem; line-height: 1.72; }
+.prose-aether h1, .prose-aether h2, .prose-aether h3 {
+  font-family: var(--font-jakarta), system-ui, sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin-top: 1.4rem;
+  margin-bottom: 0.6rem;
+}
+.prose-aether h1 { font-size: 1.55rem; }
+.prose-aether h2 { font-size: 1.3rem; }
+.prose-aether h3 { font-size: 1.1rem; }
+.prose-aether ul, .prose-aether ol { margin: 0.75rem 0 0.95rem 1.4rem; }
+.prose-aether ul { list-style: disc; }
+.prose-aether ol { list-style: decimal; }
+.prose-aether li { margin-bottom: 0.35rem; line-height: 1.65; }
+
+.aether-code-block {
+  margin: 0.95rem 0;
+  border-radius: 0.9rem;
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  background: #0D1321;
+}
+.aether-code-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.45rem 0.9rem;
+  background: rgba(148, 163, 184, 0.08);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+  font-family: var(--font-jetbrains), monospace;
+  font-size: 0.72rem;
+  color: #94A3B8;
+}
+.aether-code-lang {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.aether-code-actions {
+  display: flex;
+  gap: 0.45rem;
+}
+.aether-code-btn {
+  padding: 0.2rem 0.55rem;
+  border-radius: 0.45rem;
+  background: rgba(148, 163, 184, 0.14);
+  color: #F1F5F9;
+  font-size: 0.7rem;
+  cursor: pointer;
+  transition: background 150ms ease;
+}
+.aether-code-btn:hover {
+  background: #4F46E5;
+}
+.prose-aether .aether-code-block pre {
+  margin: 0;
+  padding: 0.95rem 1.1rem;
+  overflow-x: auto;
+  background: transparent;
+  border: 0;
+  font-size: 0.84rem;
+}
+.prose-aether code:not(pre code) {
+  background: rgba(79, 70, 229, 0.12);
+  color: #4338CA;
+  padding: 0.15rem 0.38rem;
+  border-radius: 0.38rem;
+  font-size: 0.87em;
+  font-family: var(--font-jetbrains), monospace;
+}
+.dark .prose-aether code:not(pre code) {
+  background: rgba(99, 102, 241, 0.22);
+  color: #A5B4FC;
+}
+.prose-aether blockquote {
+  border-left: 3px solid #4F46E5;
+  padding-left: 1rem;
+  color: var(--text-secondary);
+  margin: 0.9rem 0;
+}
+.prose-aether table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+  font-size: 0.9rem;
+}
+.prose-aether th, .prose-aether td {
+  border: 1px solid var(--border-subtle);
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+}
+.katex-display-wrap {
+  overflow-x: auto;
+  padding: 0.5rem 0;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+.perspective-1200 {
+  perspective: 1200px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+@keyframes float-slow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-10px); }
+}
+
+@keyframes aurora-gradient-shift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+@keyframes scroll-wheel {
+  0% { transform: translateY(0); opacity: 1; }
+  70% { transform: translateY(8px); opacity: 0.2; }
+  100% { transform: translateY(0); opacity: 0; }
+}
+
+.animate-float-slow {
+  animation: float-slow 5.5s ease-in-out infinite;
+}
+
+.animate-aurora-text {
+  background-size: 200% auto;
+  animation: aurora-gradient-shift 6s ease infinite;
+}
+
+.animate-scroll-wheel {
+  animation: scroll-wheel 1.8s ease-in-out infinite;
+}
