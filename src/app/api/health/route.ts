@@ -12,10 +12,7 @@ export async function GET() {
   return NextResponse.json({
     status: "ok",
     timestamp: new Date().toISOString(),
-    providers: {
-      google: providers.google,
-      geminiKeyMode: providers.geminiKeyMode,
-    },
+    providers,
     services: {
       supabase: isSupabaseServerConfigured(),
       razorpay: isRazorpayConfigured(),

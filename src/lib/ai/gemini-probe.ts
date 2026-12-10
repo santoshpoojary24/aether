@@ -252,7 +252,7 @@ export async function getVerifiedGeminiModels(
     detectGeminiKeyMode(apiKey) === "vertex-express" ? "vertex-express" : "ai-studio";
   const alternate: GeminiSurface = preferred === "vertex-express" ? "ai-studio" : "vertex-express";
 
-  const catalogIds = MODEL_CATALOG.map((m) => m.id);
+  const catalogIds = MODEL_CATALOG.filter((m) => m.provider === "google").map((m) => m.id);
   const buildCandidatesFor = async (surface: GeminiSurface) => {
     if (surface === "ai-studio") {
       const listed = await listAiStudioCandidateIds(apiKey);

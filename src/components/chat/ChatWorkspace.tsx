@@ -756,17 +756,31 @@ export function ChatWorkspace() {
               >
                 {store.modelsLoading ? (
                   <option value={store.selectedModel} className="bg-white dark:bg-midnight-900">
-                    Testing Gemini models...
+                    Testing AI API keys...
                   </option>
                 ) : store.availableModels.length === 0 ? (
                   <option value="" className="bg-white dark:bg-midnight-900">
-                    No Gemini models available
+                    No working AI models found
                   </option>
                 ) : (
-                  store.availableModels.map((m) => (
-                    <option key={m.id} value={m.id} className="bg-white dark:bg-midnight-900">
-                      {m.name} {m.badge ? `(${m.badge})` : ""}
-                    </option>
+                  Array.from(new Set(store.availableModels.map((m) => m.provider))).map((prov) => (
+                    <optgroup
+                      key={prov}
+                      label={PROVIDER_DISPLAY_NAMES[prov] || prov}
+                      className="bg-white dark:bg-midnight-900"
+                    >
+                      {store.availableModels
+                        .filter((m) => m.provider === prov)
+                        .map((m) => (
+                          <option
+                            key={m.id}
+                            value={m.id}
+                            className="bg-white dark:bg-midnight-900"
+                          >
+                            {m.name} {m.latencyMs ? `(${m.latencyMs}ms)` : m.badge ? `(${m.badge})` : ""}
+                          </option>
+                        ))}
+                    </optgroup>
                   ))
                 )}
               </select>
@@ -891,7 +905,7 @@ export function ChatWorkspace() {
           {!store.modelsLoading && store.availableModels.length === 0 && (
             <div className="px-4 py-2 flex flex-wrap items-center justify-center gap-3 text-xs bg-red-500/10 border-b border-red-500/25 text-red-700 dark:text-red-300">
               <span>
-                No live Gemini models available.{" "}
+                No live AI models available.{" "}
                 {store.failedModels[0]?.reason
                   ? store.failedModels[0].reason.slice(0, 120)
                   : "Check GOOGLE_GENERATIVE_AI_API_KEY in .env.local."}
@@ -945,10 +959,10 @@ export function ChatWorkspace() {
                 <h1 className="font-display font-semibold tracking-tight text-4xl tracking-tight">
                   {activeProject
                     ? `Working in ${activeProject.name}`
-                    : "What shall we build with Gemini?"}
+                    : "What shall we build today?"}
                 </h1>
                 <p className="text-sm text-[#475569] dark:text-[#94A3B8] max-w-md">
-                  Powered exclusively by Google Gemini (AI Studio & Vertex Express), HITL MCP tool calling, Razorpay token budgets, pgvector RAG, KaTeX math, React artifacts, Pyodide Python sandbox, and Live voice + camera.
+                  Multi-provider AI workspace (Google Gemini, Cohere, NVIDIA NIM, OpenRouter, xKiro & Agnes AI) showing only live-verified working models, plus Google Search grounding, MCP tools, RAG, artifacts & Python sandbox.
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full pt-2">
                   {[
@@ -1196,7 +1210,7 @@ export function ChatWorkspace() {
                   }
                 }}
                 rows={2}
-                placeholder="Ask Aether (Gemini) anything..."
+                placeholder="Ask Aether AI anything..."
                 className="w-full resize-none bg-transparent px-2 py-1 text-[15px] outline-none placeholder:text-[#64748B]"
               />
 

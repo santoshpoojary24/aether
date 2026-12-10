@@ -13,7 +13,9 @@ import {
   McpToolDefinition,
   ModelConfig,
   ModelProbeFailure,
+  AIProvider,
   Project,
+  ProviderStatusSummary,
   WritingStyleId,
 } from "@/types/chat";
 import { createClient } from "@/lib/supabase/client";
@@ -68,6 +70,7 @@ interface ChatState {
   selectedModel: string;
   availableModels: Array<ModelConfig & { latencyMs?: number }>;
   failedModels: ModelProbeFailure[];
+  providerStatuses: Partial<Record<AIProvider, ProviderStatusSummary>>;
   geminiSurface: GeminiKeyMode;
   modelsLoading: boolean;
   enableThinking: boolean;
@@ -161,6 +164,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   selectedModel: "gemini-3-flash-preview",
   availableModels: [],
   failedModels: [],
+  providerStatuses: {},
   geminiSurface: "missing",
   modelsLoading: true,
   enableThinking: true,
@@ -226,6 +230,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       set({
         availableModels: liveModels,
         failedModels: Array.isArray(data.failedModels) ? data.failedModels : [],
+        providerStatuses: (data.providerStatuses && typeof data.providerStatuses === "object") ? data.providerStatuses : {},
         geminiSurface: (data.geminiKeyMode as GeminiKeyMode) ?? "missing",
         selectedModel: nextSelected,
       });

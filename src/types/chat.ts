@@ -1,11 +1,29 @@
-export type AIProvider = "google";
+export type AIProvider =
+  | "google"
+  | "cohere"
+  | "nvidia"
+  | "openrouter"
+  | "xkiro"
+  | "agnes";
+
+export type OpenAICompatProvider = Exclude<AIProvider, "google">;
 export type GeminiKeyMode = "vertex-express" | "ai-studio" | "missing";
 export type GeminiSurface = "ai-studio" | "vertex-express";
 
 export interface ModelProbeFailure {
   id: string;
+  provider?: AIProvider;
   status?: number;
   reason: string;
+}
+
+export interface ProviderStatusSummary {
+  provider: AIProvider;
+  label: string;
+  configured: boolean;
+  working: boolean;
+  workingCount: number;
+  error?: string;
 }
 
 export type PlanTier = "free" | "pro" | "ultra";

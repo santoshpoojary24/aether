@@ -7,7 +7,7 @@ import {
   type Part,
   type Schema,
 } from "@google/genai";
-import { Attachment, GeminiSurface, StreamEvent } from "@/types/chat";
+import { Attachment, GeminiSurface, OpenAICompatProvider, StreamEvent } from "@/types/chat";
 import { BoundMcpTool, invokeMcpTool } from "@/lib/mcp/client";
 import { ApprovalDecision } from "@/lib/mcp/approval";
 import { createGeminiClient } from "./gemini-client";
@@ -18,7 +18,12 @@ import {
   buildRealtimeGroundingInstruction,
   extractCitationsFromResponse,
 } from "./grounding";
-import { getModelConfig } from "./models";
+import { getModelConfig, parseModelId } from "./models";
+import {
+  getAllProviderKeyStatus,
+  getProviderApiKey,
+  OPENAI_COMPAT_PROVIDERS,
+} from "./provider-registry";
 
 export interface ProviderMessage {
   role: "user" | "assistant";
@@ -60,10 +65,10 @@ export interface StreamOptions {
 const MAX_TOOL_ROUNDS = 5;
 
 export function getConfiguredProviders() {
-  const apiKey = getGeminiApiKey();
+  const keys = getAllProviderKeyStatus();
   return {
-    google: Boolean(apiKey),
-    geminiKeyMode: detectGeminiKeyMode(apiKey),
+    ...keys,
+    geminiKeyMode: detectGeminiKeyMode(getGeminiApiKey()),
   };
 }
 
@@ -121,7 +126,7 @@ function getErrorStatus(err: unknown): number | undefined {
     if (typeof record.code === "number") return record.code;
   }
   const msg = String((err as Error)?.message ?? err ?? "");
-  const m = msg.match(/\b(400|401|403|404|429|500|503)\b/);
+  const m = msg.match(/(400|401|403|404|429|500|503)/);
   return m ? Number(m[1]) : undefined;
 }
 
@@ -224,15 +229,280 @@ async function* executeToolWithApproval(
   };
 }
 
+/**
+ * Unified OpenAI-compatible SSE streaming handler for Cohere, NVIDIA NIM,
+ * OpenRouter, xKiro, and Agnes AI.
+ */
+async function* streamFromOpenAICompatible(
+  provider: OpenAICompatProvider,
+  apiModelId: string,
+  opts: StreamOptions
+): AsyncGenerator<StreamEvent> {
+  const def = OPENAI_COMPAT_PROVIDERS[provider];
+  const apiKey = getProviderApiKey(provider);
+  if (!apiKey) {
+    yield {
+      type: "error",
+      error: `${def.label} API key is missing in .env.local (${def.envVars[0]}).`,
+    };
+    return;
+  }
+
+  const model = getModelConfig(opts.modelId);
+  const effectiveTools = model.supportsTools ? opts.mcpTools ?? [] : [];
+  const toolMap = new Map(effectiveTools.map((t) => [t.qualifiedName, t]));
+  const sessionApproved = new Set<string>();
+
+  type OaiMessage = Record<string, unknown>;
+  const oaiMessages: OaiMessage[] = [
+    { role: "system", content: opts.systemPrompt },
+  ];
+
+  for (const m of opts.messages) {
+    if (m.role === "assistant") {
+      oaiMessages.push({ role: "assistant", content: m.content });
+      continue;
+    }
+
+    const imageParts: Array<{ type: "image_url"; image_url: { url: string } }> = [];
+    const textChunks: string[] = [];
+
+    if (m.attachments?.length) {
+      for (const att of m.attachments) {
+        if (att.base64Data && att.mimeType.startsWith("image/") && model.supportsVision) {
+          const dataUrl = att.base64Data.startsWith("data:")
+            ? att.base64Data
+            : `data:${att.mimeType};base64,${att.base64Data}`;
+          imageParts.push({ type: "image_url", image_url: { url: dataUrl } });
+        } else if (att.extractedText) {
+          textChunks.push(`[Attached file: ${att.name}]
+${att.extractedText.slice(0, 18000)}`);
+        }
+      }
+    }
+    if (m.content) textChunks.push(m.content);
+    const combinedText = textChunks.join("
+
+") || "Analyze the attached content.";
+
+    if (imageParts.length > 0) {
+      oaiMessages.push({
+        role: "user",
+        content: [{ type: "text", text: combinedText }, ...imageParts],
+      });
+    } else {
+      oaiMessages.push({ role: "user", content: combinedText });
+    }
+  }
+
+  const openAiTools = Array.from(toolMap.values()).map((b) => ({
+    type: "function",
+    function: {
+      name: b.qualifiedName,
+      description: `[${b.server.name}] ${b.tool.description}`.slice(0, 512),
+      parameters: b.tool.inputSchema,
+    },
+  }));
+
+  const endpointUrl = `${def.baseUrl.replace(/\/$/, "")}/chat/completions`;
+  let allowToolsThisRun = openAiTools.length > 0;
+
+  for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+    const buildPayload = (withTools: boolean): Record<string, unknown> => ({
+      model: apiModelId,
+      messages: oaiMessages,
+      temperature: 0.7,
+      stream: true,
+      ...(withTools && openAiTools.length > 0 ? { tools: openAiTools } : {}),
+    });
+
+    let res = await fetch(endpointUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+        ...(def.extraHeaders ?? {}),
+      },
+      body: JSON.stringify(buildPayload(allowToolsThisRun)),
+      signal: opts.signal,
+    });
+
+    // Retry gracefully without tool definitions if an open model rejects `tools`
+    if (!res.ok && res.status === 400 && allowToolsThisRun) {
+      allowToolsThisRun = false;
+      res = await fetch(endpointUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+          ...(def.extraHeaders ?? {}),
+        },
+        body: JSON.stringify(buildPayload(false)),
+        signal: opts.signal,
+      });
+    }
+
+    if (!res.ok || !res.body) {
+      const errText = await res.text().catch(() => "");
+      let msg = errText.slice(0, 300);
+      try {
+        const parsed = JSON.parse(errText);
+        msg = parsed?.error?.message || parsed?.message || msg;
+      } catch {
+        // keep snippet
+      }
+      yield {
+        type: "error",
+        error: `${def.label} error (${res.status}): ${msg}`,
+      };
+      return;
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let roundAssistantText = "";
+    let roundUsage: { input: number; output: number } | null = null;
+    const toolAcc = new Map<
+      number,
+      { id: string; name: string; argumentsStr: string }
+    >();
+
+    try {
+      while (true) {
+        if (opts.signal.aborted) return;
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        const lines = buffer.split("
+");
+        buffer = lines.pop() ?? "";
+
+        for (const rawLine of lines) {
+          const line = rawLine.trim();
+          if (!line.startsWith("data:")) continue;
+          const payload = line.slice(5).trim();
+          if (!payload || payload === "[DONE]") continue;
+
+          try {
+            const parsed = JSON.parse(payload);
+            const choice = parsed.choices?.[0];
+            const delta = choice?.delta ?? {};
+
+            // Handle reasoning/thinking tokens (DeepSeek R1, Nemotron, OpenRouter, Agnes, xKiro)
+            const reasoning =
+              typeof delta.reasoning_content === "string"
+                ? delta.reasoning_content
+                : typeof delta.reasoning === "string"
+                ? delta.reasoning
+                : "";
+            if (reasoning && opts.enableThinking) {
+              yield { type: "thinking", delta: reasoning };
+            }
+
+            if (typeof delta.content === "string" && delta.content.length > 0) {
+              roundAssistantText += delta.content;
+              yield { type: "text", delta: delta.content };
+            }
+
+            if (Array.isArray(delta.tool_calls)) {
+              for (const tc of delta.tool_calls) {
+                const idx = typeof tc.index === "number" ? tc.index : 0;
+                const existing = toolAcc.get(idx) ?? {
+                  id: tc.id || crypto.randomUUID(),
+                  name: "",
+                  argumentsStr: "",
+                };
+                if (tc.id) existing.id = tc.id;
+                if (tc.function?.name) existing.name += tc.function.name;
+                if (tc.function?.arguments) existing.argumentsStr += tc.function.arguments;
+                toolAcc.set(idx, existing);
+              }
+            }
+
+            if (parsed.usage) {
+              roundUsage = {
+                input: parsed.usage.prompt_tokens ?? 0,
+                output: parsed.usage.completion_tokens ?? 0,
+              };
+            }
+          } catch {
+            // Skip malformed SSE keepalive frames
+          }
+        }
+      }
+    } catch (streamErr) {
+      if ((streamErr as Error)?.name === "AbortError" || opts.signal.aborted) {
+        return;
+      }
+      yield {
+        type: "error",
+        error: `${def.label} stream interrupted: ${(streamErr as Error)?.message || String(streamErr)}`,
+      };
+      return;
+    }
+
+    if (roundUsage) {
+      yield { type: "usage", tokens: roundUsage };
+    }
+
+    const pendingCalls = Array.from(toolAcc.values()).filter((t) => t.name.length > 0);
+    if (pendingCalls.length === 0) return;
+
+    oaiMessages.push({
+      role: "assistant",
+      content: roundAssistantText || null,
+      tool_calls: pendingCalls.map((c) => ({
+        id: c.id,
+        type: "function",
+        function: { name: c.name, arguments: c.argumentsStr || "{}" },
+      })),
+    });
+
+    for (const call of pendingCalls) {
+      let parsedArgs: Record<string, unknown> = {};
+      try {
+        parsedArgs = call.argumentsStr ? JSON.parse(call.argumentsStr) : {};
+      } catch {
+        parsedArgs = {};
+      }
+
+      const exec = yield* executeToolWithApproval(
+        toolMap.get(call.name),
+        call.id,
+        call.name,
+        parsedArgs,
+        sessionApproved,
+        opts.requestToolApproval,
+        opts.onToolAudit
+      );
+
+      oaiMessages.push({
+        role: "tool",
+        tool_call_id: call.id,
+        content: exec.output,
+      });
+    }
+  }
+}
+
 export async function* streamFromProvider(
   opts: StreamOptions
 ): AsyncGenerator<StreamEvent> {
+  const { provider, apiModelId } = parseModelId(opts.modelId);
+
+  if (provider !== "google") {
+    yield* streamFromOpenAICompatible(provider, apiModelId, opts);
+    return;
+  }
+
   const apiKey = getGeminiApiKey();
   if (!apiKey) {
     yield {
       type: "error",
       error:
-        "GOOGLE_GENERATIVE_AI_API_KEY is missing in .env.local. Add your Google AI Studio (AIza...) or Vertex AI Express (AQ....) key.",
+        "GOOGLE_GENERATIVE_AI_API_KEY / GEMINI_API_KEY is missing in .env.local. Add your Google AI Studio (AIza...) or Vertex AI Express (AQ....) key.",
     };
     return;
   }
@@ -254,7 +524,8 @@ export async function* streamFromProvider(
           parts.push({ inlineData: { mimeType: att.mimeType, data: cleanB64 } });
         } else if (att.extractedText) {
           parts.push({
-            text: `[Attached file: ${att.name}]\n${att.extractedText.slice(0, 18000)}`,
+            text: `[Attached file: ${att.name}]
+${att.extractedText.slice(0, 18000)}`,
           });
         }
       }
@@ -272,10 +543,11 @@ export async function* streamFromProvider(
     ),
   }));
 
-  // Ensure the real-time Google Search instruction is always present when grounding is active
   const effectiveSystemInstruction =
     enableGoogleSearch && !opts.systemPrompt.includes("Grounding with Google Search is enabled")
-      ? `${opts.systemPrompt}\n\n${buildRealtimeGroundingInstruction()}`
+      ? `${opts.systemPrompt}
+
+${buildRealtimeGroundingInstruction()}`
       : opts.systemPrompt;
 
   let activeSurface: GeminiSurface = await getVerifiedSurface();
@@ -314,7 +586,7 @@ export async function* streamFromProvider(
     ) => {
       const targetSdk = createGeminiClient(apiKey, surface)!;
       return targetSdk.client.models.generateContentStream({
-        model: model.id,
+        model: apiModelId,
         contents,
         config: buildConfig({ withThinking, withGoogleSearch }),
       });
@@ -329,7 +601,6 @@ export async function* streamFromProvider(
     } catch (err) {
       const status = getErrorStatus(err);
 
-      // 1. Automatic surface failover (e.g., if an AQ. key belongs to AI Studio instead of Vertex Express)
       if (status === 401 || status === 403 || status === 404) {
         const altSurface: GeminiSurface =
           activeSurface === "vertex-express" ? "ai-studio" : "vertex-express";
@@ -344,7 +615,6 @@ export async function* streamFromProvider(
           return;
         }
       } else if (status === 400) {
-        // 2. Graceful fallback if model rejects thinkingConfig or combining functionDeclarations + googleSearch
         if (useThinking) {
           try {
             useThinking = false;
@@ -411,7 +681,6 @@ export async function* streamFromProvider(
           }
         }
 
-        // Safely extract source citations from groundingMetadata.groundingChunks
         const groundedCitations = extractCitationsFromResponse(chunk);
         for (const citation of groundedCitations) {
           if (!seenCitationUrls.has(citation.url)) {

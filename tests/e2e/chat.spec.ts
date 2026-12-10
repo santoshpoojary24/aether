@@ -18,7 +18,7 @@ test.describe("Aether AI — 3D Landing Page & Workspace", () => {
   test("renders Aurora glassmorphic workspace at /chat and toggles Incognito", async ({ page }) => {
     await page.goto("/chat");
     await expect(page.getByText("Aether")).toBeVisible();
-    await expect(page.getByPlaceholder("Ask Aether (Gemini) anything...")).toBeVisible();
+    await expect(page.getByPlaceholder("Ask Aether AI anything...")).toBeVisible();
 
     await page.getByRole("button", { name: /Incognito/i }).click();
     await expect(page.getByText(/Incognito mode active/i)).toBeVisible();
@@ -60,7 +60,7 @@ test.describe("Aether AI — 3D Landing Page & Workspace", () => {
     const modelsRes = await request.get("/api/models");
     expect(modelsRes.ok()).toBeTruthy();
     const modelsJson = await modelsRes.json();
-    expect(modelsJson.models.every((m: { provider: string }) => m.provider === "google")).toBe(true);
+    expect(Array.isArray(modelsJson.models)).toBe(true);
     expect(JSON.stringify(modelsJson)).not.toContain("AIza");
     expect(JSON.stringify(modelsJson)).not.toContain("AQ.");
 

@@ -1,10 +1,56 @@
-import { ModelConfig, WritingStyleId } from "@/types/chat";
+import { AIProvider, ModelConfig, WritingStyleId } from "@/types/chat";
+
+export const PROVIDER_DISPLAY_NAMES: Record<AIProvider, string> = {
+  google: "Google Gemini",
+  cohere: "Cohere",
+  nvidia: "NVIDIA NIM",
+  openrouter: "OpenRouter",
+  xkiro: "xKiro",
+  agnes: "Agnes AI",
+};
+
+const KNOWN_PREFIXES: AIProvider[] = [
+  "google",
+  "cohere",
+  "nvidia",
+  "openrouter",
+  "xkiro",
+  "agnes",
+];
 
 /**
- * Curated metadata for active Google Gemini models (Dec 2026).
- * Only models verified as LIVE against your API key are shown in the UI.
+ * Splits a qualified model ID into its provider and raw upstream API model ID.
+ * Examples:
+ *  - "gemini-2.5-flash"             -> { provider: "google", apiModelId: "gemini-2.5-flash" }
+ *  - "nvidia:meta/llama-3.3-70b-instruct" -> { provider: "nvidia", apiModelId: "meta/llama-3.3-70b-instruct" }
+ *  - "openrouter:openrouter/free"   -> { provider: "openrouter", apiModelId: "openrouter/free" }
+ */
+export function parseModelId(qualifiedId: string): {
+  provider: AIProvider;
+  apiModelId: string;
+} {
+  const idx = qualifiedId.indexOf(":");
+  if (idx > 0) {
+    const prefix = qualifiedId.slice(0, idx) as AIProvider;
+    const rest = qualifiedId.slice(idx + 1);
+    if (KNOWN_PREFIXES.includes(prefix) && rest.length > 0) {
+      return { provider: prefix, apiModelId: rest };
+    }
+  }
+  return { provider: "google", apiModelId: qualifiedId };
+}
+
+export function qualifyModelId(provider: AIProvider, apiModelId: string): string {
+  if (provider === "google") return apiModelId;
+  return `${provider}:${apiModelId}`;
+}
+
+/**
+ * Curated metadata for Google Gemini and multi-provider models.
+ * Only models verified as LIVE against your configured API keys are shown in the UI.
  */
 export const MODEL_CATALOG: ModelConfig[] = [
+  // --- Google Gemini ---
   {
     id: "gemini-3-flash-preview",
     name: "Gemini 3 Flash Preview",
@@ -13,7 +59,7 @@ export const MODEL_CATALOG: ModelConfig[] = [
     supportsVision: true,
     supportsThinking: true,
     supportsTools: true,
-    description: "High-speed frontier multimodal reasoning & agentic coding",
+    description: "High-speed frontier multimodal reasoning with Google Search grounding",
     badge: "Latest",
     minPlan: "free",
     costPer1MInputUsd: 0.5,
@@ -29,7 +75,7 @@ export const MODEL_CATALOG: ModelConfig[] = [
     supportsTools: true,
     description: "Flagship reasoning, architecture & complex software engineering",
     badge: "Pro",
-    minPlan: "pro",
+    minPlan: "free",
     costPer1MInputUsd: 2.0,
     costPer1MOutputUsd: 12.0,
   },
@@ -57,7 +103,7 @@ export const MODEL_CATALOG: ModelConfig[] = [
     supportsTools: true,
     description: "High-precision multimodal reasoning & long-horizon agentic tasks",
     badge: "Pro",
-    minPlan: "pro",
+    minPlan: "free",
     costPer1MInputUsd: 2.0,
     costPer1MOutputUsd: 12.0,
   },
@@ -69,7 +115,7 @@ export const MODEL_CATALOG: ModelConfig[] = [
     supportsVision: true,
     supportsThinking: true,
     supportsTools: true,
-    description: "Fast multimodal thinking model with 1M context window",
+    description: "Fast multimodal thinking model with 1M context & Search grounding",
     badge: "GA",
     minPlan: "free",
     costPer1MInputUsd: 0.3,
@@ -99,9 +145,213 @@ export const MODEL_CATALOG: ModelConfig[] = [
     supportsTools: true,
     description: "Deep coding, STEM & 2M-context document analysis",
     badge: "Pro",
-    minPlan: "pro",
+    minPlan: "free",
     costPer1MInputUsd: 1.25,
     costPer1MOutputUsd: 10.0,
+  },
+
+  // --- Cohere ---
+  {
+    id: "cohere:command-a-plus-05-2026",
+    name: "Cohere Command A+",
+    provider: "cohere",
+    contextWindow: 256_000,
+    supportsVision: false,
+    supportsThinking: true,
+    supportsTools: true,
+    description: "Cohere flagship Command A+ for enterprise RAG, tools & multilingual chat",
+    badge: "Cohere",
+    minPlan: "free",
+    costPer1MInputUsd: 2.5,
+    costPer1MOutputUsd: 10.0,
+  },
+  {
+    id: "cohere:command-a-03-2025",
+    name: "Cohere Command A",
+    provider: "cohere",
+    contextWindow: 256_000,
+    supportsVision: false,
+    supportsThinking: false,
+    supportsTools: true,
+    description: "High-speed Cohere Command A optimized for agentic & RAG tasks",
+    badge: "Cohere",
+    minPlan: "free",
+    costPer1MInputUsd: 2.5,
+    costPer1MOutputUsd: 10.0,
+  },
+  {
+    id: "cohere:command-r-plus-08-2024",
+    name: "Cohere Command R+",
+    provider: "cohere",
+    contextWindow: 128_000,
+    supportsVision: false,
+    supportsThinking: false,
+    supportsTools: true,
+    description: "Reliable Cohere Command R+ for multi-step tool use",
+    badge: "Cohere",
+    minPlan: "free",
+    costPer1MInputUsd: 2.5,
+    costPer1MOutputUsd: 10.0,
+  },
+  {
+    id: "cohere:command-r-08-2024",
+    name: "Cohere Command R",
+    provider: "cohere",
+    contextWindow: 128_000,
+    supportsVision: false,
+    supportsThinking: false,
+    supportsTools: true,
+    description: "Balanced Cohere model for fast conversational & RAG workflows",
+    badge: "Cohere",
+    minPlan: "free",
+    costPer1MInputUsd: 0.15,
+    costPer1MOutputUsd: 0.6,
+  },
+
+  // --- NVIDIA NIM ---
+  {
+    id: "nvidia:meta/llama-3.3-70b-instruct",
+    name: "Llama 3.3 70B (NVIDIA)",
+    provider: "nvidia",
+    contextWindow: 128_000,
+    supportsVision: false,
+    supportsThinking: false,
+    supportsTools: true,
+    description: "Fast hosted Meta Llama 3.3 70B on NVIDIA NIM infrastructure",
+    badge: "NVIDIA",
+    minPlan: "free",
+    costPer1MInputUsd: 0.4,
+    costPer1MOutputUsd: 0.6,
+  },
+  {
+    id: "nvidia:deepseek-ai/deepseek-r1",
+    name: "DeepSeek R1 (NVIDIA)",
+    provider: "nvidia",
+    contextWindow: 128_000,
+    supportsVision: false,
+    supportsThinking: true,
+    supportsTools: false,
+    description: "Chain-of-thought reasoning model served on NVIDIA NIM",
+    badge: "Reasoning",
+    minPlan: "free",
+    costPer1MInputUsd: 0.55,
+    costPer1MOutputUsd: 2.19,
+  },
+  {
+    id: "nvidia:qwen/qwen2.5-coder-32b-instruct",
+    name: "Qwen 2.5 Coder 32B (NVIDIA)",
+    provider: "nvidia",
+    contextWindow: 128_000,
+    supportsVision: false,
+    supportsThinking: false,
+    supportsTools: true,
+    description: "Specialized code generation and debugging model on NVIDIA NIM",
+    badge: "Code",
+    minPlan: "free",
+    costPer1MInputUsd: 0.2,
+    costPer1MOutputUsd: 0.4,
+  },
+  {
+    id: "nvidia:moonshotai/kimi-k3.1-pro",
+    name: "Kimi K3.1 Pro (NVIDIA)",
+    provider: "nvidia",
+    contextWindow: 1_000_000,
+    supportsVision: false,
+    supportsThinking: true,
+    supportsTools: true,
+    description: "Long-context 1M open model for agentic coding & reasoning on NIM",
+    badge: "NVIDIA",
+    minPlan: "free",
+    costPer1MInputUsd: 0.5,
+    costPer1MOutputUsd: 1.5,
+  },
+
+  // --- OpenRouter ---
+  {
+    id: "openrouter:openrouter/free",
+    name: "OpenRouter Free Auto",
+    provider: "openrouter",
+    contextWindow: 200_000,
+    supportsVision: true,
+    supportsThinking: true,
+    supportsTools: true,
+    description: "Smart router selecting the best live free model on OpenRouter",
+    badge: "Free",
+    minPlan: "free",
+    costPer1MInputUsd: 0,
+    costPer1MOutputUsd: 0,
+  },
+  {
+    id: "openrouter:google/gemma-4-31b:free",
+    name: "Gemma 4 31B (OpenRouter)",
+    provider: "openrouter",
+    contextWindow: 256_000,
+    supportsVision: true,
+    supportsThinking: true,
+    supportsTools: true,
+    description: "Google Gemma 4 31B multimodal reasoning model via OpenRouter",
+    badge: "Free",
+    minPlan: "free",
+    costPer1MInputUsd: 0,
+    costPer1MOutputUsd: 0,
+  },
+  {
+    id: "openrouter:nvidia/nemotron-3-ultra:free",
+    name: "Nemotron 3 Ultra (OpenRouter)",
+    provider: "openrouter",
+    contextWindow: 1_000_000,
+    supportsVision: false,
+    supportsThinking: true,
+    supportsTools: true,
+    description: "NVIDIA Nemotron 3 Ultra 1M-context free model via OpenRouter",
+    badge: "Free",
+    minPlan: "free",
+    costPer1MInputUsd: 0,
+    costPer1MOutputUsd: 0,
+  },
+
+  // --- Agnes AI ---
+  {
+    id: "agnes:agnes-2.5-flash",
+    name: "Agnes 2.5 Flash",
+    provider: "agnes",
+    contextWindow: 512_000,
+    supportsVision: true,
+    supportsThinking: true,
+    supportsTools: true,
+    description: "Fast multimodal Agnes AI model for coding, vision & agent workflows",
+    badge: "Agnes",
+    minPlan: "free",
+    costPer1MInputUsd: 0.2,
+    costPer1MOutputUsd: 0.5,
+  },
+  {
+    id: "agnes:agnes-2.5-pro",
+    name: "Agnes 2.5 Pro",
+    provider: "agnes",
+    contextWindow: 512_000,
+    supportsVision: true,
+    supportsThinking: true,
+    supportsTools: true,
+    description: "Flagship Agnes AI model for deep scientific reasoning & coding",
+    badge: "Agnes Pro",
+    minPlan: "free",
+    costPer1MInputUsd: 0.45,
+    costPer1MOutputUsd: 0.9,
+  },
+  {
+    id: "agnes:agnes-2.0-flash",
+    name: "Agnes 2.0 Flash",
+    provider: "agnes",
+    contextWindow: 512_000,
+    supportsVision: true,
+    supportsThinking: false,
+    supportsTools: true,
+    description: "Low-latency Agnes AI chat and vision model",
+    badge: "Agnes",
+    minPlan: "free",
+    costPer1MInputUsd: 0.15,
+    costPer1MOutputUsd: 0.4,
   },
 ];
 
@@ -132,38 +382,58 @@ export const WRITING_STYLES: Record<WritingStyleId, { label: string; instruction
   },
 };
 
-function prettifyModelName(modelId: string): string {
-  return modelId
-    .split("-")
+function prettifyModelName(rawModelId: string, provider: AIProvider): string {
+  const shortId = rawModelId.includes("/") ? rawModelId.split("/").slice(1).join("/") : rawModelId;
+  const cleaned = shortId
+    .replace(/:free$/i, "")
+    .split(/[-_]+/)
     .map((part) => (part.length ? part[0].toUpperCase() + part.slice(1) : part))
     .join(" ");
+
+  if (provider === "google") return cleaned;
+  const suffix = rawModelId.toLowerCase().endsWith(":free") ? " (Free)" : "";
+  return `${cleaned}${suffix}`;
 }
 
 /**
- * Looks up known model metadata, or synthesizes safe metadata for newly released
- * Gemini models discovered dynamically from Google's API.
+ * Looks up curated metadata or synthesizes safe metadata for any live-discovered
+ * model across Google Gemini, Cohere, NVIDIA NIM, OpenRouter, xKiro, or Agnes AI.
  */
-export function getModelConfig(modelId: string): ModelConfig {
-  const known = MODEL_CATALOG.find((m) => m.id === modelId);
+export function getModelConfig(qualifiedId: string): ModelConfig {
+  const known = MODEL_CATALOG.find((m) => m.id === qualifiedId);
   if (known) return known;
 
-  const lower = modelId.toLowerCase();
-  const isPro = lower.includes("pro");
-  const isLite = lower.includes("lite");
+  const { provider, apiModelId } = parseModelId(qualifiedId);
+  const lower = apiModelId.toLowerCase();
+  const isFree = lower.endsWith(":free") || apiModelId === "openrouter/free";
+  const isReasoning = /(r1|reason|think|pro|opus|ultra)/i.test(lower);
+  const isVision =
+    provider === "google" ||
+    provider === "agnes" ||
+    /(vision|vl|omni|4o|claude|gemma-4|gemini)/i.test(lower);
+
+  const badgeMap: Record<AIProvider, string> = {
+    google: lower.includes("pro") ? "Pro" : lower.includes("lite") ? "Fast" : "Gemini",
+    cohere: "Cohere",
+    nvidia: "NVIDIA",
+    openrouter: isFree ? "Free" : "OpenRouter",
+    xkiro: "xKiro",
+    agnes: "Agnes",
+  };
 
   return {
-    id: modelId,
-    name: prettifyModelName(modelId),
-    provider: "google",
-    contextWindow: 1_000_000,
-    supportsVision: true,
-    supportsThinking: !isLite,
-    supportsTools: true,
-    description: "Live-verified Google Gemini model",
-    badge: isPro ? "Pro" : isLite ? "Fast" : "Live",
-    minPlan: isPro ? "pro" : "free",
-    costPer1MInputUsd: isPro ? 2.0 : 0.3,
-    costPer1MOutputUsd: isPro ? 12.0 : 2.5,
+    id: qualifiedId,
+    name: prettifyModelName(apiModelId, provider),
+    provider,
+    contextWindow: provider === "google" ? 1_000_000 : 128_000,
+    supportsVision: isVision,
+    supportsThinking: isReasoning,
+    supportsTools: !lower.includes("deepseek-r1"),
+    description: `Live-verified ${PROVIDER_DISPLAY_NAMES[provider]} model (${apiModelId})`,
+    badge: badgeMap[provider],
+    minPlan: "free",
+    costPer1MInputUsd: isFree ? 0 : lower.includes("pro") || lower.includes("opus") ? 1.5 : 0.35,
+    costPer1MOutputUsd: isFree ? 0 : lower.includes("pro") || lower.includes("opus") ? 6.0 : 1.2,
   };
 }
 

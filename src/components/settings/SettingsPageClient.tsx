@@ -19,9 +19,9 @@ import {
   Zap,
 } from "lucide-react";
 import { useChatStore } from "@/store/useChatStore";
-import { WRITING_STYLES } from "@/lib/ai/models";
+import { PROVIDER_DISPLAY_NAMES, WRITING_STYLES } from "@/lib/ai/models";
 import { createClient } from "@/lib/supabase/client";
-import { McpApprovalMode, WritingStyleId } from "@/types/chat";
+import { AIProvider, McpApprovalMode, WritingStyleId } from "@/types/chat";
 import { AetherMark } from "@/components/ui/AetherMark";
 import { McpModal } from "@/components/mcp/McpModal";
 import { BillingModal } from "@/components/billing/BillingModal";
@@ -66,7 +66,7 @@ export function SettingsPageClient() {
     setTimeout(() => setSavedToast(false), 2200);
   };
 
-  const handleTestGemini = async () => {
+  const handleTestAllProviders = async () => {
     setTestingKey(true);
     setTestResult(null);
     try {
@@ -74,18 +74,21 @@ export function SettingsPageClient() {
       const data = await res.json();
       await store.loadAvailableModels(false);
       if (data.ok) {
+        const workingProviders = Object.values(
+          (data.providerStatuses ?? {}) as Record<string, { working?: boolean }>
+        ).filter((p) => p?.working).length;
         setTestResult({
           ok: true,
-          msg: `Connected! ${data.availableModels?.length ?? 0} live Gemini model(s) ready (${data.latencyMs}ms).`,
+          msg: `Verified! ${data.availableModels?.length ?? 0} working model(s) across ${workingProviders} provider(s) (${data.latencyMs}ms).`,
         });
       } else {
         setTestResult({
           ok: false,
-          msg: data.error || "Could not connect to Gemini API.",
+          msg: data.error || "No configured AI provider keys responded.",
         });
       }
     } catch {
-      setTestResult({ ok: false, msg: "Network error while checking Gemini." });
+      setTestResult({ ok: false, msg: "Network error while testing AI API keys." });
     } finally {
       setTestingKey(false);
     }
@@ -103,7 +106,7 @@ export function SettingsPageClient() {
                 Settings
               </h1>
               <p className="text-xs text-[#475569] dark:text-[#94A3B8]">
-                Simple controls for appearance, chat behavior, Gemini models, and MCP safety.
+                Simple controls for appearance, chat behavior, AI API providers, and MCP safety.
               </p>
             </div>
           </div>
@@ -268,34 +271,27 @@ export function SettingsPageClient() {
           </div>
         </section>
 
-        {/* 3. Gemini Engine & Available Models */}
+        {/* 3. Multi-Provider AI Engine & Working Models */}
         <section className="p-6 rounded-3xl glass-elevated space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-aurora" />
-              <h2 className="font-display font-semibold text-lg">Gemini Engine</h2>
+              <h2 className="font-display font-semibold text-lg">AI Providers & Working Models</h2>
             </div>
             <button
               type="button"
               disabled={testingKey}
-              onClick={handleTestGemini}
+              onClick={handleTestAllProviders}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-aurora hover:bg-aurora-hover text-white text-xs font-medium disabled:opacity-50"
             >
               {testingKey ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Zap className="w-3.5 h-3.5" />}
-              {testingKey ? "Testing..." : "Test Connection"}
+              {testingKey ? "Testing All Keys..." : "Test All API Keys"}
             </button>
           </div>
 
-          <div className="text-xs text-[#475569] dark:text-[#94A3B8]">
-            Active Surface:{" "}
-            <span className="font-mono font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
-              {store.geminiSurface === "vertex-express"
-                ? "Vertex AI Express Mode"
-                : store.geminiSurface === "ai-studio"
-                ? "Google AI Studio"
-                : "Not Connected"}
-            </span>
-          </div>
+          <p className="text-xs text-[#475569] dark:text-[#94A3B8]">
+            Every configured key is live-tested. Only models that pass inference appear in the Chat model selector.
+          </p>
 
           {testResult && (
             <div
@@ -309,16 +305,60 @@ export function SettingsPageClient() {
             </div>
           )}
 
-          {store.availableModels.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {store.availableModels.map((m) => (
-                <span
-                  key={m.id}
-                  className="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+          {/* Per-Provider Live Status Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {(["google", "cohere", "nvidia", "openrouter", "xkiro", "agnes"] as AIProvider[]).map((prov) => {
+              const st = store.providerStatuses[prov];
+              const isWorking = Boolean(st?.working);
+              const isConfigured = Boolean(st?.configured);
+              return (
+                <div
+                  key={prov}
+                  className="p-3 rounded-2xl border border-black/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02] space-y-1"
                 >
-                  {m.name} {m.latencyMs ? `· ${m.latencyMs}ms` : ""}
-                </span>
-              ))}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold">{PROVIDER_DISPLAY_NAMES[prov]}</span>
+                    <span
+                      className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                        isWorking
+                          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                          : isConfigured
+                          ? "bg-red-500/15 text-red-600 dark:text-red-300"
+                          : "bg-slate-500/15 text-slate-500"
+                      }`}
+                    >
+                      {isWorking
+                        ? `${st?.workingCount ?? 0} live`
+                        : isConfigured
+                        ? "Failed"
+                        : "No key"}
+                    </span>
+                  </div>
+                  {st?.error && !isWorking && (
+                    <p className="text-[10px] text-red-600 dark:text-red-400 break-words line-clamp-2">
+                      {st.error}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {store.availableModels.length > 0 && (
+            <div className="space-y-2 pt-1">
+              <div className="text-[11px] font-medium text-[#475569] dark:text-[#94A3B8]">
+                Active Working Models ({store.availableModels.length})
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {store.availableModels.map((m) => (
+                  <span
+                    key={m.id}
+                    className="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                  >
+                    {m.name} {m.latencyMs ? `· ${m.latencyMs}ms` : ""}
+                  </span>
+                ))}
+              </div>
             </div>
           )}
         </section>

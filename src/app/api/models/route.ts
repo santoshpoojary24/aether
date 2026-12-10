@@ -1,23 +1,30 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getVerifiedGeminiModels } from "@/lib/ai/gemini-probe";
+import { getAllVerifiedModels } from "@/lib/ai/multi-probe";
 import { isRazorpayConfigured } from "@/lib/razorpay/client";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 30;
-
+export const maxDuration = 60;
 export const runtime = "nodejs";
 
 export async function GET(req: NextRequest) {
   const forceRefresh = new URL(req.url).searchParams.get("refresh") === "true";
-  const { snapshot, models } = await getVerifiedGeminiModels(forceRefresh);
-  const hasWorkingGemini = models.length > 0;
+  const snapshot = await getAllVerifiedModels(forceRefresh);
+  const hasWorkingGemini = snapshot.providerStatuses.google.working;
 
   return NextResponse.json({
-    models, // ONLY live-verified available Gemini models!
+    models: snapshot.models, // ONLY live-verified working models across all 6 providers!
     failedModels: snapshot.failedModels,
+    providerStatuses: snapshot.providerStatuses,
     verifiedAt: snapshot.verifiedAt,
-    configured: { google: hasWorkingGemini },
-    geminiKeyMode: snapshot.surface,
+    configured: {
+      google: snapshot.providerStatuses.google.working,
+      cohere: snapshot.providerStatuses.cohere.working,
+      nvidia: snapshot.providerStatuses.nvidia.working,
+      openrouter: snapshot.providerStatuses.openrouter.working,
+      xkiro: snapshot.providerStatuses.xkiro.working,
+      agnes: snapshot.providerStatuses.agnes.working,
+    },
+    geminiKeyMode: snapshot.geminiSurface,
     features: {
       supabase: Boolean(
         process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY

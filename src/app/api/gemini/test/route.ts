@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getVerifiedGeminiModels } from "@/lib/ai/gemini-probe";
+import { getAllVerifiedModels } from "@/lib/ai/multi-probe";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 30;
-
+export const maxDuration = 60;
 export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
@@ -15,20 +14,21 @@ export async function POST(req: NextRequest) {
   }
 
   const started = Date.now();
-  const { snapshot, models } = await getVerifiedGeminiModels(true);
+  const snapshot = await getAllVerifiedModels(true);
   const latencyMs = Date.now() - started;
 
-  if (models.length === 0) {
+  if (snapshot.models.length === 0) {
     return NextResponse.json(
       {
         ok: false,
-        mode: snapshot.surface,
+        mode: snapshot.geminiSurface,
         latencyMs,
         availableModels: [],
         failedModels: snapshot.failedModels,
+        providerStatuses: snapshot.providerStatuses,
         error:
           snapshot.failedModels[0]?.reason ||
-          "No Gemini models responded. Check GOOGLE_GENERATIVE_AI_API_KEY in .env.local.",
+          "No AI models responded. Check your API keys in .env.local or Vercel Environment Variables.",
       },
       { status: 502 }
     );
@@ -36,10 +36,11 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({
     ok: true,
-    mode: snapshot.surface,
+    mode: snapshot.geminiSurface,
     latencyMs,
-    availableModels: models,
+    availableModels: snapshot.models,
     failedModels: snapshot.failedModels,
+    providerStatuses: snapshot.providerStatuses,
     verifiedAt: snapshot.verifiedAt,
   });
 }
