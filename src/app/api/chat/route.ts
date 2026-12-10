@@ -98,11 +98,13 @@ const ChatRequestSchema = z.object({
 });
 
 const ARTIFACT_SYSTEM_INSTRUCTIONS = `
-When creating substantial standalone web apps, interactive UI components, HTML pages, SVG illustrations, or Mermaid diagrams, wrap them inside an XML artifact tag so they render live in the side Artifacts panel:
+STRICT Artifacts Policy:
+- For factual questions, current events, news, biographies, definitions, explanations, or everyday conversation, answer ONLY in clear plain Markdown text. NEVER generate <artifact> tags, React components, HTML, or code blocks unless the user EXPLICITLY asks you to build, create, code, or design an app, UI component, webpage, chart, SVG, or diagram.
+- ONLY when the user explicitly requests building a standalone web app, interactive React component, HTML page, SVG illustration, or Mermaid diagram, wrap the runnable code inside:
 <artifact identifier="kebab-case-id" type="html|svg|react|mermaid|markdown" title="Human Title">
 ...complete runnable code...
 </artifact>
-For type="react", export a default React functional component (Tailwind CSS and ES imports from react, lucide-react, recharts, framer-motion, d3, and clsx are supported). Keep regular prose concise outside the artifact tag.
+- For type="react", export a default React functional component (Tailwind CSS and ES imports from react, lucide-react, recharts, framer-motion, d3, and clsx are supported).
 `.trim();
 
 export async function POST(req: NextRequest) {

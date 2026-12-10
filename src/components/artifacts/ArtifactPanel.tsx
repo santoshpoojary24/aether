@@ -22,17 +22,18 @@ import {
 import { useChatStore } from "@/store/useChatStore";
 import { computeLineDiff } from "@/lib/artifacts/diff";
 
-const IMPORT_MAP_JSON = JSON.stringify({
-  imports: {
-    react: "https://esm.sh/react@18.3.1",
-    "react-dom/client": "https://esm.sh/react-dom@18.3.1/client",
-    "lucide-react": "https://esm.sh/lucide-react@0.468.0?external=react",
-    recharts: "https://esm.sh/recharts@2.13.3?external=react,react-dom",
-    "framer-motion": "https://esm.sh/framer-motion@11.15.0?external=react,react-dom",
-    d3: "https://esm.sh/d3@7.9.0",
-    clsx: "https://esm.sh/clsx@2.1.1",
-  },
-});
+const ESM_IMPORT_MAP: Record<string, string> = {
+  react: "https://esm.sh/react@18.3.1",
+  "react-dom": "https://esm.sh/react-dom@18.3.1",
+  "react-dom/client": "https://esm.sh/react-dom@18.3.1/client",
+  "lucide-react": "https://esm.sh/lucide-react@0.468.0?external=react",
+  recharts: "https://esm.sh/recharts@2.13.3?external=react,react-dom",
+  "framer-motion": "https://esm.sh/framer-motion@11.15.0?external=react,react-dom",
+  d3: "https://esm.sh/d3@7.9.0",
+  clsx: "https://esm.sh/clsx@2.1.1",
+};
+
+const IMPORT_MAP_JSON = JSON.stringify({ imports: ESM_IMPORT_MAP });
 
 function buildSandboxedSrcDoc(type: string, code: string): string {
   if (type === "html") return code;
@@ -60,7 +61,6 @@ function buildSandboxedSrcDoc(type: string, code: string): string {
     const safeCode = code.replace(/<\/script>/gi, "<\\/script>");
     const hasDefaultReact = /^\s*import\s+React\b/m.test(safeCode);
     const hasAnyReactImport = /from\s+['"]react['"]/.test(safeCode);
-    const hasExportDefault = /export\s+default\s+/.test(safeCode);
 
     const reactHeader = hasAnyReactImport
       ? hasDefaultReact
@@ -68,14 +68,16 @@ function buildSandboxedSrcDoc(type: string, code: string): string {
         : 'import React from "react";\n'
       : 'import React, { useState, useEffect, useMemo, useRef, useCallback, useReducer, useContext, createContext, Fragment } from "react";\n';
 
-    // Transpile TSX/JSX with Babel Standalone into native ES module backed by esm.sh importmap
-    const moduleSource = `${reactHeader}${safeCode}${
-      hasExportDefault ? "" : "\nexport default typeof App !== 'undefined' ? App : () => null;"
-    }`;
+    const rawSource = `${reactHeader}${safeCode}`;
+    const mapEntriesJson = JSON.stringify(ESM_IMPORT_MAP);
 
+    // Safari / iOS WebKit safe React module runner:
+    // Rewrites bare package imports to direct esm.sh URLs and mounts via inline <script type="module">
+    // (avoids opaque-origin blob:null/... dynamic import failures on iOS Safari).
     return `<!doctype html>
 <html>
 <head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <script type="importmap">${IMPORT_MAP_JSON}</script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
@@ -83,29 +85,82 @@ function buildSandboxedSrcDoc(type: string, code: string): string {
 </head>
 <body>
   <div id="root"></div>
-  <script id="aether-source" type="text/plain">${moduleSource}</script>
-  <script type="module">
-    import React from "react";
-    import { createRoot } from "react-dom/client";
-    try {
-      const source = document.getElementById("aether-source").textContent;
-      const compiled = Babel.transform(source, {
-        presets: [["react", { runtime: "classic" }], "typescript"],
-        filename: "Artifact.tsx",
-      }).code;
-      const blob = new Blob([compiled], { type: "text/javascript" });
-      const modUrl = URL.createObjectURL(blob);
-      const mod = await import(modUrl);
-      URL.revokeObjectURL(modUrl);
-      const Comp = mod.default;
-      if (typeof Comp !== "function") {
-        throw new Error("Artifact must export a default React component.");
-      }
-      createRoot(document.getElementById("root")).render(React.createElement(Comp));
-    } catch (err) {
+  <script id="aether-source" type="text/plain">${rawSource}</script>
+  <script>
+    window.__aetherShowError = function(msg) {
       document.getElementById("root").innerHTML =
-        '<pre style="color:#b91c1c;padding:16px;font-size:13px;white-space:pre-wrap;">Render error: ' + err.message + '</pre>';
-    }
+        '<pre style="color:#b91c1c;padding:16px;font-size:13px;white-space:pre-wrap;">Render error: ' + String(msg) + '</pre>';
+    };
+    window.addEventListener("error", function(e) {
+      if (e && e.message) window.__aetherShowError(e.message);
+    });
+    window.addEventListener("unhandledrejection", function(e) {
+      if (e && e.reason) window.__aetherShowError(e.reason.message || e.reason);
+    });
+
+    (function bootArtifact() {
+      try {
+        const importMap = ${mapEntriesJson};
+        const source = document.getElementById("aether-source").textContent || "";
+        let compiled = Babel.transform(source, {
+          presets: [["react", { runtime: "classic" }], "typescript"],
+          filename: "Artifact.tsx",
+        }).code || "";
+
+        // Rewrite bare module specifiers directly to full esm.sh URLs for iOS Safari compatibility
+        compiled = compiled.replace(
+          /(from\\s+["'])([^"'.\\/][^"']*)(["'])/g,
+          function(_, p1, pkg, p3) {
+            return p1 + (importMap[pkg] || ("https://esm.sh/" + pkg + "?external=react,react-dom")) + p3;
+          }
+        );
+
+        // Capture default export without needing dynamic import(blobUrl)
+        let captured = false;
+        compiled = compiled.replace(/export\\s+default\\s+function\\s+([A-Za-z_$][\\w$]*)?/, function(match, name) {
+          captured = true;
+          return name
+            ? "function " + name
+            : "const __AetherDefaultExport__ = function";
+        });
+        if (captured && !compiled.includes("__AetherDefaultExport__")) {
+          const fnMatch = source.match(/export\\s+default\\s+function\\s+([A-Za-z_$][\\w$]*)/);
+          if (fnMatch && fnMatch[1]) {
+            compiled += "\\nconst __AetherDefaultExport__ = " + fnMatch[1] + ";\\n";
+          }
+        }
+        if (!captured) {
+          compiled = compiled.replace(/export\\s+default\\s+/, function() {
+            captured = true;
+            return "const __AetherDefaultExport__ = ";
+          });
+        }
+        if (!captured) {
+          compiled += "\\nconst __AetherDefaultExport__ = typeof App !== 'undefined' ? App : null;\\n";
+        }
+
+        // Strip remaining named export keywords so module executes cleanly inline
+        compiled = compiled.replace(/^export\\s+(const|let|var|function|class)\\s+/gm, "$1 ");
+
+        const runnerCode = [
+          'import __AetherReact__ from "https://esm.sh/react@18.3.1";',
+          'import { createRoot as __aetherCreateRoot__ } from "https://esm.sh/react-dom@18.3.1/client";',
+          compiled,
+          'try {',
+          '  const __Comp__ = typeof __AetherDefaultExport__ !== "undefined" ? __AetherDefaultExport__ : null;',
+          '  if (typeof __Comp__ !== "function") throw new Error("Artifact must export a default React component.");',
+          '  __aetherCreateRoot__(document.getElementById("root")).render(__AetherReact__.createElement(__Comp__));',
+          '} catch (err) { window.__aetherShowError(err && err.message ? err.message : err); }',
+        ].join("\\n");
+
+        const modScript = document.createElement("script");
+        modScript.type = "module";
+        modScript.textContent = runnerCode;
+        document.body.appendChild(modScript);
+      } catch (err) {
+        window.__aetherShowError(err && err.message ? err.message : err);
+      }
+    })();
   </script>
 </body>
 </html>`;

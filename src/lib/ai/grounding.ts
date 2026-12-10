@@ -17,8 +17,8 @@ export function buildRealtimeGroundingInstruction(now: Date = new Date()): strin
 
   return [
     `Current UTC Date: ${currentDate}.`,
-    "Grounding with Google Search is enabled. Always use Google Search for time-sensitive queries—including current leaders, officeholders, breaking news, dates, live prices, market data, sports scores, software versions, or recent events—instead of relying on outdated training data.",
-    "When answering from search results, provide accurate, up-to-date facts and clearly reflect the latest verified information.",
+    "Grounding with Google Search is enabled. Your internal training data may be outdated. You MUST invoke Google Search before answering ANY time-sensitive or mutable-fact query—including current leaders, chief ministers, presidents, prime ministers, officeholders, breaking news, dates, live prices, market data, sports scores, software releases, or recent events.",
+    "Always verify the current incumbent or latest status via Google Search as of the current date above, and answer directly in concise plain text based on the verified search results.",
   ].join(" ");
 }
 

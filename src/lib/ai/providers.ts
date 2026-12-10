@@ -301,7 +301,7 @@ export async function* streamFromProvider(
   };
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-    let sdk = createGeminiClient(apiKey, activeSurface);
+    const sdk = createGeminiClient(apiKey, activeSurface);
     if (!sdk) {
       yield { type: "error", error: "Failed to initialize @google/genai client." };
       return;
@@ -428,7 +428,7 @@ export async function* streamFromProvider(
       }
       yield {
         type: "error",
-        error: `Gemini (${sdk.surface}) stream interrupted: ${(streamErr as Error)?.message || String(streamErr)}`,
+        error: `Gemini (${activeSurface}) stream interrupted: ${(streamErr as Error)?.message || String(streamErr)}`,
       };
       return;
     }
