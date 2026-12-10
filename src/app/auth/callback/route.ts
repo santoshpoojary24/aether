@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Sync Google/GitHub display name & avatar into public.profiles
+    // Sync Google display name & avatar into public.profiles
     const user = data?.user;
     if (user) {
       const meta = (user.user_metadata ?? {}) as Record<string, unknown>;

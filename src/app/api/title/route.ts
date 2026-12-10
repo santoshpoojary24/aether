@@ -1,11 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/security/rate-limit";
-import { buildGeminiEndpointForSurface, getGeminiApiKey } from "@/lib/ai/gemini-config";
+import { createGeminiClient } from "@/lib/ai/gemini-client";
+import { getGeminiApiKey } from "@/lib/ai/gemini-config";
 import { getVerifiedGeminiModels } from "@/lib/ai/gemini-probe";
+import {
+  buildGeminiTools,
+  buildRealtimeGroundingInstruction,
+  extractCitationsFromResponse,
+} from "@/lib/ai/grounding";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
-
 export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
@@ -20,45 +25,48 @@ export async function POST(req: NextRequest) {
     const fallback = String(message || "New Chat").slice(0, 42).trim();
     const apiKey = getGeminiApiKey();
     if (!apiKey || !message) {
-      return NextResponse.json({ title: fallback });
+      return NextResponse.json({ title: fallback, sources: [] });
     }
 
     const { snapshot } = await getVerifiedGeminiModels(false);
     const modelId = snapshot.availableModelIds[0];
     if (!modelId || (snapshot.surface !== "ai-studio" && snapshot.surface !== "vertex-express")) {
-      return NextResponse.json({ title: fallback });
+      return NextResponse.json({ title: fallback, sources: [] });
     }
 
-    const target = buildGeminiEndpointForSurface(
-      modelId,
-      "generateContent",
-      apiKey,
-      snapshot.surface
-    );
-    const res = await fetch(target.url, {
-      method: "POST",
-      headers: target.headers,
-      body: JSON.stringify({
-        contents: [
-          {
-            role: "user",
-            parts: [
-              {
-                text: `Generate a concise 3-5 word title for a chat starting with this prompt. Return ONLY the title without quotes or punctuation:\n\n${String(message).slice(0, 400)}`,
-              },
-            ],
-          },
-        ],
-      }),
-    });
+    const sdk = createGeminiClient(apiKey, snapshot.surface);
+    if (!sdk) {
+      return NextResponse.json({ title: fallback, sources: [] });
+    }
 
-    if (!res.ok) return NextResponse.json({ title: fallback });
-    const data = await res.json();
-    const title =
-      data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim()?.replace(/^["']|["']$/g, "") ||
-      fallback;
-    return NextResponse.json({ title: title.slice(0, 56) });
+    const promptText = `Generate a concise 3-5 word title for a chat starting with this prompt. Return ONLY the title without quotes or punctuation:\n\n${String(message).slice(0, 400)}`;
+
+    let response;
+    try {
+      response = await sdk.client.models.generateContent({
+        model: modelId,
+        contents: promptText,
+        config: {
+          systemInstruction: buildRealtimeGroundingInstruction(),
+          tools: buildGeminiTools({ enableGoogleSearch: true }),
+          maxOutputTokens: 32,
+        },
+      });
+    } catch {
+      // Safe fallback if a lightweight model rejects search tool on title generation
+      response = await sdk.client.models.generateContent({
+        model: modelId,
+        contents: promptText,
+        config: {
+          maxOutputTokens: 32,
+        },
+      });
+    }
+
+    const rawTitle = response.text?.trim()?.replace(/^["']|["']$/g, "") || fallback;
+    const sources = extractCitationsFromResponse(response);
+    return NextResponse.json({ title: rawTitle.slice(0, 56), sources });
   } catch {
-    return NextResponse.json({ title: "New Chat" });
+    return NextResponse.json({ title: "New Chat", sources: [] });
   }
 }

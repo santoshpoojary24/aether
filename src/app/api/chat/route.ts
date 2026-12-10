@@ -7,6 +7,7 @@ import { decryptSecret } from "@/lib/security/crypto";
 import { assertSafeMcpUrl } from "@/lib/security/ssrf";
 import { streamFromProvider } from "@/lib/ai/providers";
 import { getModelConfig, WRITING_STYLES } from "@/lib/ai/models";
+import { buildRealtimeGroundingInstruction } from "@/lib/ai/grounding";
 import { canAccessPlan, BILLING_PLANS } from "@/lib/razorpay/plans";
 import { estimateHistoryTokens, estimateTokens, trimMessagesToContextWindow } from "@/lib/chat/tokens";
 import { extractArtifactsFromMessage } from "@/lib/artifacts/parser";
@@ -78,7 +79,7 @@ const ChatRequestSchema = z.object({
   modelId: z.string().default("gemini-2.5-flash"),
   incognito: z.boolean().default(false),
   enableThinking: z.boolean().default(false),
-  enableWebSearch: z.boolean().default(false),
+  enableWebSearch: z.boolean().default(true),
   enableMcpTools: z.boolean().default(true),
   mcpApprovalMode: z.enum(["ask", "auto"]).default("ask"),
   approvedToolNames: z.array(z.string()).default([]),
@@ -355,6 +356,9 @@ export async function POST(req: NextRequest) {
     `Writing Style: ${styleInstruction}`,
     ARTIFACT_SYSTEM_INSTRUCTIONS,
   ];
+  if (parsedBody.enableWebSearch) {
+    systemParts.push(buildRealtimeGroundingInstruction());
+  }
   if (boundMcpTools.length > 0) {
     systemParts.push(
       "You have access to live external tools connected via Model Context Protocol (MCP). Use them whenever real-time data or external actions will improve your answer."

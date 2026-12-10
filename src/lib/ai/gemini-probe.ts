@@ -3,7 +3,9 @@ import fs from "fs";
 import path from "path";
 import crypto from "crypto";
 import { GeminiKeyMode, GeminiSurface, ModelConfig, ModelProbeFailure } from "@/types/chat";
-import { buildGeminiEndpointForSurface, detectGeminiKeyMode, getGeminiApiKey } from "./gemini-config";
+import { createGeminiClient } from "./gemini-client";
+import { detectGeminiKeyMode, getGeminiApiKey } from "./gemini-config";
+import { buildGeminiTools, buildRealtimeGroundingInstruction } from "./grounding";
 import { getModelConfig, MODEL_CATALOG } from "./models";
 
 export interface VerifiedModelsSnapshot {
@@ -86,43 +88,54 @@ async function probeSingleModel(
   surface: GeminiSurface
 ): Promise<{ ok: boolean; latencyMs: number; status?: number; reason?: string }> {
   const started = Date.now();
-  const target = buildGeminiEndpointForSurface(modelId, "generateContent", apiKey, surface);
+  const sdk = createGeminiClient(apiKey, surface);
+  if (!sdk) {
+    return { ok: false, latencyMs: 0, reason: "Missing API key" };
+  }
 
   try {
-    const res = await fetch(target.url, {
-      method: "POST",
-      headers: target.headers,
-      signal: AbortSignal.timeout(10_000),
-      body: JSON.stringify({
-        contents: [{ role: "user", parts: [{ text: "ok" }] }],
-        generationConfig: { maxOutputTokens: 4 },
-      }),
+    await sdk.client.models.generateContent({
+      model: modelId,
+      contents: "ok",
+      config: {
+        systemInstruction: buildRealtimeGroundingInstruction(),
+        tools: buildGeminiTools({ enableGoogleSearch: true }),
+        maxOutputTokens: 4,
+        abortSignal: AbortSignal.timeout(10_000),
+      },
     });
-
-    const latencyMs = Date.now() - started;
-    if (res.ok) {
-      return { ok: true, latencyMs, status: res.status };
-    }
-
-    const errText = await res.text().catch(() => "");
-    let message = errText.slice(0, 180);
-    try {
-      const errJson = JSON.parse(errText);
-      message = errJson?.error?.message || message;
-    } catch {
-      // Keep raw snippet
-    }
-    return {
-      ok: false,
-      latencyMs,
-      status: res.status,
-      reason: `HTTP ${res.status}: ${message}`,
-    };
+    return { ok: true, latencyMs: Date.now() - started, status: 200 };
   } catch (err) {
+    // Retry probe without googleSearch tool in case a specialized model doesn't support search grounding
+    const errMsg = (err as Error)?.message || String(err);
+    if (/400|tool|search/i.test(errMsg)) {
+      try {
+        await sdk.client.models.generateContent({
+          model: modelId,
+          contents: "ok",
+          config: {
+            maxOutputTokens: 4,
+            abortSignal: AbortSignal.timeout(10_000),
+          },
+        });
+        return { ok: true, latencyMs: Date.now() - started, status: 200 };
+      } catch (retryErr) {
+        const retryMsg = (retryErr as Error)?.message || "Unavailable";
+        const status = (retryErr as { status?: number })?.status;
+        return {
+          ok: false,
+          latencyMs: Date.now() - started,
+          status,
+          reason: status ? `HTTP ${status}: ${retryMsg.slice(0, 180)}` : retryMsg.slice(0, 180),
+        };
+      }
+    }
+    const status = (err as { status?: number })?.status;
     return {
       ok: false,
       latencyMs: Date.now() - started,
-      reason: (err as Error)?.message || "Network timeout",
+      status,
+      reason: status ? `HTTP ${status}: ${errMsg.slice(0, 180)}` : errMsg.slice(0, 180),
     };
   }
 }

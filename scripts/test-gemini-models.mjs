@@ -89,6 +89,7 @@ async function probeModel(modelId, apiKey, surface) {
       signal: AbortSignal.timeout(10000),
       body: JSON.stringify({
         contents: [{ role: "user", parts: [{ text: "ok" }] }],
+        tools: [{ googleSearch: {} }],
         generationConfig: { maxOutputTokens: 4 },
       }),
     });

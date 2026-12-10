@@ -17,6 +17,7 @@
     "vercel-build": "next build"
   },
   "dependencies": {
+    "@google/genai": "^1.30.0",
     "@modelcontextprotocol/sdk": "^1.20.0",
     "@sentry/nextjs": "^8.48.0",
     "@supabase/ssr": "^0.5.2",

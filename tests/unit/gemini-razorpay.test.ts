@@ -5,6 +5,11 @@ vi.mock("server-only", () => ({}));
 
 import { buildGeminiEndpoint, detectGeminiKeyMode } from "@/lib/ai/gemini-config";
 import {
+  buildGeminiTools,
+  buildRealtimeGroundingInstruction,
+  extractGroundingCitations,
+} from "@/lib/ai/grounding";
+import {
   verifyRazorpayOrderSignature,
   verifyRazorpaySubscriptionSignature,
   verifyRazorpayWebhookSignature,
@@ -33,6 +38,54 @@ describe("Gemini API Key Auto-Routing (AI Studio & Vertex AI Express AQ.)", () =
       "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
     );
     expect(target.headers["x-goog-api-key"]).toBe(fakeStudioKey);
+  });
+});
+
+describe("Gemini Grounding with Google Search", () => {
+  it("enables { googleSearch: {} } by default in tools config", () => {
+    const tools = buildGeminiTools({});
+    expect(tools).toEqual([{ googleSearch: {} }]);
+
+    const disabled = buildGeminiTools({ enableGoogleSearch: false });
+    expect(disabled).toEqual([]);
+  });
+
+  it("generates real-time system instruction covering time-sensitive queries", () => {
+    const instr = buildRealtimeGroundingInstruction(new Date("2026-12-10T00:00:00Z"));
+    expect(instr).toContain("December 10, 2026");
+    expect(instr).toMatch(/current leaders/i);
+    expect(instr).toMatch(/news/i);
+    expect(instr).toMatch(/prices/i);
+    expect(instr).toMatch(/recent events/i);
+  });
+
+  it("extracts and deduplicates source links from groundingChunks with safe empty fallbacks", () => {
+    expect(extractGroundingCitations(undefined)).toEqual([]);
+    expect(extractGroundingCitations(null)).toEqual([]);
+    expect(extractGroundingCitations({})).toEqual([]);
+    expect(extractGroundingCitations({ groundingChunks: [{}] })).toEqual([]);
+
+    const citations = extractGroundingCitations({
+      groundingChunks: [
+        { web: { uri: "https://www.reuters.com/world/news-1", title: "Reuters Update" } },
+        { web: { uri: "https://www.reuters.com/world/news-1", title: "Duplicate Link" } },
+        { web: { uri: "https://apnews.com/article/2", title: "" } },
+        { web: null },
+      ],
+    });
+
+    expect(citations).toEqual([
+      {
+        title: "Reuters Update",
+        url: "https://www.reuters.com/world/news-1",
+        source: "reuters.com",
+      },
+      {
+        title: "apnews.com",
+        url: "https://apnews.com/article/2",
+        source: "apnews.com",
+      },
+    ]);
   });
 });
 

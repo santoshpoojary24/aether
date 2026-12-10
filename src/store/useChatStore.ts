@@ -164,7 +164,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   geminiSurface: "missing",
   modelsLoading: true,
   enableThinking: true,
-  enableWebSearch: false,
+  enableWebSearch: true,
   enableMcpTools: true,
   mcpApprovalMode: "ask",
   approvedToolsByConv: {},

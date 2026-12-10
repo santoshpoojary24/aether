@@ -84,10 +84,11 @@ export class GeminiLiveClient {
                 voiceConfig: { prebuiltVoiceConfig: { voiceName: "Aoede" } },
               },
             },
+            tools: [{ googleSearch: {} }],
             systemInstruction: {
               parts: [
                 {
-                  text: "You are Aether AI in a live voice and video session. Keep responses concise, natural, and conversational.",
+                  text: "You are Aether AI in a live voice and video session. Keep responses concise, natural, and conversational. Always use Google Search for time-sensitive queries such as current leaders, news, dates, prices, or recent events.",
                 },
               ],
             },
