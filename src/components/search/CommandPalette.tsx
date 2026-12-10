@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Search, MessageSquare, Plus, Plug, CreditCard, Terminal, BarChart3, User, Settings, X } from "lucide-react";
+import { Search, MessageSquare, Plus, Plug, CreditCard, Box, BarChart3, User, Settings, X } from "lucide-react";
 import { useChatStore } from "@/store/useChatStore";
 
 interface SearchResult {
@@ -16,14 +16,14 @@ export function CommandPalette({
   onClose,
   onOpenMcp,
   onOpenBilling,
-  onOpenSandbox,
+  onOpen3DStudio,
   onNavigateAnalytics,
 }: {
   open: boolean;
   onClose: () => void;
   onOpenMcp: () => void;
   onOpenBilling: () => void;
-  onOpenSandbox: () => void;
+  onOpen3DStudio: () => void;
   onNavigateAnalytics: () => void;
 }) {
   const store = useChatStore();
@@ -100,11 +100,11 @@ export function CommandPalette({
               <button
                 onClick={() => {
                   onClose();
-                  onOpenSandbox();
+                  onOpen3DStudio();
                 }}
                 className="flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 text-xs"
               >
-                <Terminal className="w-3.5 h-3.5 text-aurora" /> Python Sandbox
+                <Box className="w-3.5 h-3.5 text-aurora" /> Interactive 3D Studio
               </button>
               <button
                 onClick={() => {

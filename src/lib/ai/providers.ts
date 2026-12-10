@@ -12,7 +12,7 @@ import { BoundMcpTool, invokeMcpTool } from "@/lib/mcp/client";
 import { ApprovalDecision } from "@/lib/mcp/approval";
 import { createGeminiClient } from "./gemini-client";
 import { detectGeminiKeyMode, getGeminiApiKey } from "./gemini-config";
-import { getVerifiedSurface } from "./gemini-probe";
+import { getVerifiedGeminiConnection } from "./gemini-probe";
 import {
   buildGeminiTools,
   buildRealtimeGroundingInstruction,
@@ -493,12 +493,13 @@ export async function* streamFromProvider(
     return;
   }
 
-  const apiKey = getGeminiApiKey();
+  const geminiConn = await getVerifiedGeminiConnection();
+  const apiKey = geminiConn.apiKey;
   if (!apiKey) {
     yield {
       type: "error",
       error:
-        "GOOGLE_GENERATIVE_AI_API_KEY / GEMINI_API_KEY is missing in .env.local. Add your Google AI Studio (AIza...) or Vertex AI Express (AQ....) key.",
+        "GEMINI_API_KEY / GOOGLE_GENERATIVE_AI_API_KEY is missing in .env.local. Add your Google AI Studio (AIza...) or Vertex AI Express (AQ....) key.",
     };
     return;
   }
@@ -543,7 +544,7 @@ export async function* streamFromProvider(
       ? `${opts.systemPrompt}\n\n${buildRealtimeGroundingInstruction()}`
       : opts.systemPrompt;
 
-  let activeSurface: GeminiSurface = await getVerifiedSurface();
+  let activeSurface: GeminiSurface = geminiConn.surface;
 
   const buildConfig = (configOpts: {
     withThinking: boolean;
@@ -616,7 +617,7 @@ export async function* streamFromProvider(
             // Try next fallback
           }
         }
-        if (!responseStream && useSearch && functionDeclarations.length > 0) {
+        if (!responseStream && useSearch) {
           try {
             useSearch = false;
             responseStream = await openStream(activeSurface, useThinking, false);

@@ -1,16 +1,14 @@
 import "server-only";
 import { createGeminiClient } from "@/lib/ai/gemini-client";
-import { getGeminiApiKey } from "@/lib/ai/gemini-config";
-import { getVerifiedSurface } from "@/lib/ai/gemini-probe";
+import { getVerifiedGeminiConnection } from "@/lib/ai/gemini-probe";
 
 const EMBEDDING_MODELS = ["gemini-embedding-001", "text-embedding-004"] as const;
 
 export async function generateEmbedding(text: string): Promise<number[] | null> {
-  const apiKey = getGeminiApiKey();
-  if (!apiKey) return null;
+  const conn = await getVerifiedGeminiConnection();
+  if (!conn.apiKey) return null;
 
-  const surface = await getVerifiedSurface();
-  const sdk = createGeminiClient(apiKey, surface);
+  const sdk = createGeminiClient(conn.apiKey, conn.surface);
   if (!sdk) return null;
 
   const clipped = text.slice(0, 8000);

@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
       supabase: Boolean(
         process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
       ),
-      webSearch: Boolean(process.env.TAVILY_API_KEY || hasWorkingGemini),
+      webSearch: true,
       liveVoice: hasWorkingGemini,
       mcpTools: true,
       razorpayBilling: isRazorpayConfigured(),

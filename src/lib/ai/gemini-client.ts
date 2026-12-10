@@ -5,7 +5,8 @@ import { detectGeminiKeyMode, getGeminiApiKey } from "./gemini-config";
 
 /**
  * Creates a configured `@google/genai` SDK client for either Google AI Studio
- * (Gemini Developer API) or Vertex AI Express Mode (`vertexai: true` with API key).
+ * (Gemini Developer API, explicit `vertexai: false`) or Vertex AI Express Mode
+ * (`vertexai: true` with API key).
  */
 export function createGeminiClient(
   apiKey?: string | null,
@@ -30,6 +31,7 @@ export function createGeminiClient(
 
   return {
     client: new GoogleGenAI({
+      vertexai: false,
       apiKey: key,
     }),
     surface,

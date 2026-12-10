@@ -32,7 +32,7 @@ import {
   Share2,
   Download,
   Camera,
-  Terminal,
+  Box,
   Pin,
   Archive,
   BarChart3,
@@ -61,7 +61,8 @@ import { McpModal } from "@/components/mcp/McpModal";
 import { BillingModal } from "@/components/billing/BillingModal";
 import { CommandPalette } from "@/components/search/CommandPalette";
 import { CameraCaptureModal } from "@/components/chat/CameraCaptureModal";
-import { PythonSandboxModal } from "@/components/sandbox/PythonSandboxModal";
+import { Model3DStudioModal } from "@/components/three/Model3DStudioModal";
+import type { BuiltIn3DPreset } from "@/components/three/Model3DViewer";
 
 export function ChatWorkspace() {
   const router = useRouter();
@@ -80,8 +81,8 @@ export function ChatWorkspace() {
   const [mcpOpen, setMcpOpen] = useState(false);
   const [billingOpen, setBillingOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [sandboxOpen, setSandboxOpen] = useState(false);
-  const [sandboxCode, setSandboxCode] = useState<string | undefined>(undefined);
+  const [studio3dOpen, setStudio3dOpen] = useState(false);
+  const [default3dPreset, setDefault3dPreset] = useState<BuiltIn3DPreset>("crystal");
 
   const [billingBanner, setBillingBanner] = useState<string | null>(null);
   const [upgradeNotice, setUpgradeNotice] = useState<string | null>(null);
@@ -149,20 +150,12 @@ export function ChatWorkspace() {
       .sort((a, b) => Number(Boolean(b.isPinned)) - Number(Boolean(a.isPinned)));
   }, [store.conversations, store.activeProjectId]);
 
-  const sandboxFiles = useMemo(() => {
-    const out: Array<{ name: string; content: string }> = [];
-    for (const att of store.pendingAttachments) {
-      if (att.extractedText) out.push({ name: att.name, content: att.extractedText });
+  useEffect(() => {
+    const savedPreset = localStorage.getItem("aether-3d-preset") as BuiltIn3DPreset | null;
+    if (savedPreset && ["crystal", "solar", "dna", "atom"].includes(savedPreset)) {
+      setDefault3dPreset(savedPreset);
     }
-    for (const m of thread) {
-      for (const att of m.attachments ?? []) {
-        if (att.extractedText && !out.some((x) => x.name === att.name)) {
-          out.push({ name: att.name, content: att.extractedText });
-        }
-      }
-    }
-    return out;
-  }, [store.pendingAttachments, thread]);
+  }, []);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
@@ -789,14 +782,12 @@ export function ChatWorkspace() {
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => {
-                  setSandboxCode(undefined);
-                  setSandboxOpen(true);
-                }}
-                className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium glass-panel hover:border-aurora/50"
-                title="Open Python Analysis Sandbox"
+                onClick={() => setStudio3dOpen(true)}
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-medium glass-panel hover:border-aurora/60 transition-all"
+                title="Open Interactive 3D Model Studio (.glb, .gltf, .obj, .stl)"
               >
-                <Terminal className="w-3.5 h-3.5 text-aurora" /> Sandbox
+                <Box className="w-3.5 h-3.5 text-aurora" />
+                <span className="hidden sm:inline">3D Studio</span>
               </button>
 
               {store.activeConversationId && store.projects.length > 0 && (
@@ -956,31 +947,38 @@ export function ChatWorkspace() {
             {thread.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center max-w-2xl mx-auto text-center space-y-5">
                 <AetherMark size={44} />
-                <h1 className="font-display font-semibold tracking-tight text-4xl tracking-tight">
+                <h1 className="font-display font-semibold tracking-tight text-3xl sm:text-4xl">
                   {activeProject
-                    ? `Working in ${activeProject.name}`
-                    : "What shall we build today?"}
+                    ? `Exploring ${activeProject.name}`
+                    : "What would you like to learn today?"}
                 </h1>
-                <p className="text-sm text-[#475569] dark:text-[#94A3B8] max-w-md">
-                  Multi-provider AI workspace (Google Gemini, Cohere, NVIDIA NIM, OpenRouter, xKiro & Agnes AI) showing only live-verified working models, plus Google Search grounding, MCP tools, RAG, artifacts & Python sandbox.
+                <p className="text-sm text-[#475569] dark:text-[#94A3B8] max-w-lg leading-relaxed">
+                  Your universal knowledge companion — backed by live web search, verified AI models, document understanding, voice &amp; camera vision, and an interactive 3D Model Studio.
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full pt-2">
                   {[
-                    "Build an interactive React Recharts dashboard artifact with glassmorphism",
-                    "Write Python code to plot a Fourier series approximation and run it in Sandbox",
-                    "Derive Bayes theorem with KaTeX math and explain its intuition step-by-step",
-                    "Draw a Mermaid architecture diagram for a multi-agent MCP + RAG platform",
+                    "Explain how quantum entanglement works in simple everyday terms",
+                    "What are the biggest renewable energy breakthroughs in 2026?",
+                    "Give me a clear timeline of the Vijayanagara Empire and its legacy",
+                    "Compare how electric vehicles and hydrogen fuel cells work",
                   ].map((prompt) => (
                     <button
                       key={prompt}
                       type="button"
                       onClick={() => setInput(prompt)}
-                      className="p-3.5 rounded-2xl glass-panel hover:border-aurora/40 text-left text-xs leading-relaxed transition-all"
+                      className="p-3.5 rounded-2xl glass-panel hover:border-aurora/50 hover:-translate-y-0.5 text-left text-xs leading-relaxed transition-all"
                     >
                       {prompt}
                     </button>
                   ))}
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setStudio3dOpen(true)}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full glass-panel hover:border-aurora/60 text-xs font-medium text-aurora transition-all"
+                >
+                  <Box className="w-3.5 h-3.5" /> Open Interactive 3D Studio (.GLB / .OBJ / .STL)
+                </button>
               </div>
             ) : (
               <div className="max-w-3xl mx-auto space-y-6 pb-8">
@@ -1076,10 +1074,6 @@ export function ChatWorkspace() {
                               content={msg.content}
                               artifacts={msg.artifacts}
                               onOpenArtifact={(id, v) => store.openArtifact(id, v)}
-                              onRunPython={(pyCode) => {
-                                setSandboxCode(pyCode);
-                                setSandboxOpen(true);
-                              }}
                             />
 
                             {msg.citations && msg.citations.length > 0 && (
@@ -1220,7 +1214,7 @@ export function ChatWorkspace() {
                     ref={fileInputRef}
                     type="file"
                     multiple
-                    accept="image/*,.pdf,.docx,.xlsx,.csv,.txt,.md,.json,.ts,.tsx,.py"
+                    accept="image/*,.pdf,.docx,.xlsx,.csv,.txt,.md"
                     className="hidden"
                     onChange={(e) => handleFileUpload(e.target.files)}
                   />
@@ -1229,7 +1223,7 @@ export function ChatWorkspace() {
                     onClick={() => fileInputRef.current?.click()}
                     disabled={uploadingFile}
                     className="p-2 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 text-[#475569] dark:text-[#94A3B8]"
-                    title="Upload images, PDFs, DOCX, XLSX, or code"
+                    title="Upload images, PDFs, Word docs, or spreadsheets"
                   >
                     <Paperclip className="w-4 h-4" />
                   </button>
@@ -1351,18 +1345,21 @@ export function ChatWorkspace() {
         onOpenBilling={() => setBillingOpen(true)}
       />
       <BillingModal open={billingOpen} onClose={() => setBillingOpen(false)} />
-      <PythonSandboxModal
-        open={sandboxOpen}
-        initialCode={sandboxCode}
-        mountedFiles={sandboxFiles}
-        onClose={() => setSandboxOpen(false)}
+      <Model3DStudioModal
+        open={studio3dOpen}
+        defaultPreset={default3dPreset}
+        onClose={() => setStudio3dOpen(false)}
+        onAttachSnapshot={(att, suggestedPrompt) => {
+          store.addPendingAttachment(att);
+          setInput(suggestedPrompt);
+        }}
       />
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
         onOpenMcp={() => setMcpOpen(true)}
         onOpenBilling={() => setBillingOpen(true)}
-        onOpenSandbox={() => setSandboxOpen(true)}
+        onOpen3DStudio={() => setStudio3dOpen(true)}
         onNavigateAnalytics={() => router.push("/analytics")}
       />
     </div>

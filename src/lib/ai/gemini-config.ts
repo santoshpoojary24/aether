@@ -6,20 +6,35 @@ export interface GeminiEndpointTarget {
   mode: GeminiSurface;
 }
 
+/**
+ * Returns all unique non-empty Gemini API keys configured in env vars.
+ * Prioritizes GEMINI_API_KEY first so adding a fresh GEMINI_API_KEY in Vercel
+ * automatically takes precedence over an older GOOGLE_GENERATIVE_AI_API_KEY.
+ */
+export function getAllGeminiApiKeys(): string[] {
+  const candidates = [
+    process.env.GEMINI_API_KEY,
+    process.env.GOOGLE_GENERATIVE_AI_API_KEY,
+    process.env.GOOGLE_API_KEY,
+  ];
+  const unique: string[] = [];
+  for (const raw of candidates) {
+    const cleaned = (raw ?? "").trim().replace(/^["']|["']$/g, "");
+    if (cleaned && !unique.includes(cleaned)) {
+      unique.push(cleaned);
+    }
+  }
+  return unique;
+}
+
 export function getGeminiApiKey(): string | null {
-  const raw =
-    process.env.GOOGLE_GENERATIVE_AI_API_KEY ||
-    process.env.GEMINI_API_KEY ||
-    process.env.GOOGLE_API_KEY ||
-    "";
-  const trimmed = raw.trim();
-  return trimmed.length > 0 ? trimmed : null;
+  return getAllGeminiApiKeys()[0] ?? null;
 }
 
 /**
  * Initial surface hint based on key prefix.
  * Note: Google issues "AQ." keys for BOTH Vertex AI Express Mode and newer AI Studio
- * workspaces, so live probing (gemini-probe.ts) tests both surfaces automatically!
+ * workspaces, so live probing (gemini-probe.ts) tests both surfaces automatically.
  */
 export function detectGeminiKeyMode(apiKey?: string | null): GeminiKeyMode {
   const key = (apiKey ?? "").trim();

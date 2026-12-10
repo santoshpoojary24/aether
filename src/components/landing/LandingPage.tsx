@@ -4,18 +4,17 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
+  BookOpen,
+  Box,
   Brain,
   Check,
-  Code2,
-  Cpu,
   Database,
+  Globe,
   Mic,
   Moon,
-  Plug,
   ShieldCheck,
   Sparkles,
   Sun,
-  Terminal,
   Zap,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -25,15 +24,16 @@ import { AetherMark } from "@/components/ui/AetherMark";
 import { Aether3DScene } from "@/components/landing/Aether3DScene";
 import { TiltCard3D } from "@/components/landing/TiltCard3D";
 import { RevealOnScroll } from "@/components/landing/RevealOnScroll";
+import { Model3DViewer } from "@/components/three/Model3DViewer";
 import { PlanTier } from "@/types/chat";
 
-type PreviewTab = "chat" | "artifact" | "mcp" | "python";
+type PreviewTab = "3d" | "knowledge" | "documents" | "voice";
 
 const CHAPTERS = [
   { id: "hero", label: "Overview" },
-  { id: "workspace", label: "Workspace" },
+  { id: "workspace", label: "3D & Knowledge" },
   { id: "features", label: "Capabilities" },
-  { id: "gemini", label: "Gemini Models" },
+  { id: "models", label: "AI Models" },
   { id: "pricing", label: "Pricing (₹)" },
 ];
 
@@ -41,12 +41,11 @@ export function LandingPage() {
   const [dark, setDark] = useState(true);
   const [scrollPct, setScrollPct] = useState(0);
   const [activeChapter, setActiveChapter] = useState("hero");
-  const [previewTab, setPreviewTab] = useState<PreviewTab>("chat");
+  const [previewTab, setPreviewTab] = useState<PreviewTab>("3d");
   const [signedInEmail, setSignedInEmail] = useState<string | null>(null);
 
   useEffect(() => {
     const saved = localStorage.getItem("aether-theme");
-    // Default landing page to Midnight Aurora dark mode for maximum 3D depth unless user chose light
     const isDark = saved ? saved === "dark" : true;
     setDark(isDark);
     document.documentElement.classList.toggle("dark", isDark);
@@ -84,12 +83,11 @@ export function LandingPage() {
     localStorage.setItem("aether-theme", next ? "dark" : "light");
   };
 
-  // Smooth scroll-linked 3D tilt angle for the Workspace Showcase deck
-  const showcaseTiltDeg = Math.max(0, 16 - scrollPct * 58);
+  const showcaseTiltDeg = previewTab === "3d" ? 0 : Math.max(0, 12 - scrollPct * 48);
 
   return (
     <div className="relative min-h-screen w-full overflow-x-clip bg-[#F4F7FB] dark:bg-[#090D16] text-[#0F172A] dark:text-[#F1F5F9] aurora-backdrop selection:bg-aurora/30">
-      {/* Live GPU Three.js Scrolling 3D Canvas */}
+      {/* Live GPU Three.js Ambient 3D Background */}
       <Aether3DScene dark={dark} />
 
       {/* Top Scroll Progress Bar */}
@@ -144,13 +142,13 @@ export function LandingPage() {
 
           <div className="hidden md:flex items-center gap-6 text-xs font-medium text-[#475569] dark:text-[#94A3B8]">
             <a href="#workspace" className="hover:text-aurora transition-colors">
-              Workspace
+              3D Studio
             </a>
             <a href="#features" className="hover:text-aurora transition-colors">
               Capabilities
             </a>
-            <a href="#gemini" className="hover:text-aurora transition-colors">
-              Gemini Models
+            <a href="#models" className="hover:text-aurora transition-colors">
+              AI Models
             </a>
             <a href="#pricing" className="hover:text-aurora transition-colors">
               Pricing
@@ -196,27 +194,25 @@ export function LandingPage() {
 
       {/* Foreground Scrollable Chapters */}
       <main className="relative z-10">
-        {/* ============================================================ */}
-        {/* CHAPTER 1: HERO SECTION                                      */}
-        {/* ============================================================ */}
+        {/* CHAPTER 1: HERO SECTION */}
         <section
           id="hero"
-          className="min-h-[92vh] max-w-6xl mx-auto px-4 sm:px-6 pt-16 pb-20 flex flex-col items-center justify-center text-center"
+          className="min-h-[90vh] max-w-6xl mx-auto px-4 sm:px-6 pt-14 pb-20 flex flex-col items-center justify-center text-center"
         >
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full glass-elevated text-xs font-medium mb-7 animate-float-slow">
             <Sparkles className="w-3.5 h-3.5 text-aurora" />
-            <span>Google Gemini · MCP Tools · Supabase RAG · Pyodide · Razorpay</span>
+            <span>Universal Knowledge AI · Live Web Search · Interactive 3D Studio</span>
           </div>
 
           <h1 className="font-display font-bold tracking-tight text-4xl sm:text-6xl lg:text-7xl max-w-4xl leading-[1.06]">
-            Your next-gen AI workspace,{" "}
+            Every answer you seek,{" "}
             <span className="bg-gradient-to-r from-[#4F46E5] via-[#06B6D4] to-[#818CF8] bg-clip-text text-transparent animate-aurora-text">
               sculpted in 3D.
             </span>
           </h1>
 
           <p className="mt-6 text-sm sm:text-lg text-[#475569] dark:text-[#94A3B8] max-w-2xl leading-relaxed">
-            Chat with live-verified Google Gemini models, compile interactive React & Mermaid Artifacts, run real Python in-browser, connect MCP tools with human-in-the-loop approval, and speak live with real-time camera vision.
+            A calm, minimalist knowledge companion built for real-world learning, research, live news, document insights, and interactive 3D model exploration — powered by live-verified AI models.
           </p>
 
           <div className="mt-9 flex flex-wrap items-center justify-center gap-3.5">
@@ -245,18 +241,15 @@ export function LandingPage() {
             </Link>
           </div>
 
-          {/* Floating Telemetry Stat Pills */}
+          {/* Floating Stat Pills */}
           <div className="mt-14 grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-3xl w-full">
             {[
-              { value: "2M", label: "Max Context Window" },
+              { value: "Live", label: "Real-Time Web Search" },
+              { value: "3D", label: "GLB / OBJ / STL Viewer" },
               { value: "250K", label: "Free Daily Tokens" },
-              { value: "WASM", label: "In-Browser Python" },
-              { value: "HITL", label: "Safe MCP Tooling" },
+              { value: "Voice", label: "Live Audio & Vision" },
             ].map((stat) => (
-              <div
-                key={stat.label}
-                className="p-3.5 rounded-2xl glass-panel text-center"
-              >
+              <div key={stat.label} className="p-3.5 rounded-2xl glass-panel text-center">
                 <div className="font-display font-bold text-xl sm:text-2xl text-aurora">
                   {stat.value}
                 </div>
@@ -267,32 +260,29 @@ export function LandingPage() {
             ))}
           </div>
 
-          {/* Scroll Cue */}
           <a
             href="#workspace"
             aria-label="Scroll to explore"
-            className="mt-14 flex flex-col items-center gap-2 text-[11px] uppercase tracking-widest text-[#64748B] hover:text-aurora transition-colors"
+            className="mt-12 flex flex-col items-center gap-2 text-[11px] uppercase tracking-widest text-[#64748B] hover:text-aurora transition-colors"
           >
-            <span>Scroll to explore</span>
+            <span>Explore interactive 3D</span>
             <span className="w-5 h-8 rounded-full border border-current flex justify-center pt-1.5">
               <span className="w-1 h-2 rounded-full bg-current animate-scroll-wheel" />
             </span>
           </a>
         </section>
 
-        {/* ============================================================ */}
-        {/* CHAPTER 2: 3D SCROLL-TILTING WORKSPACE SHOWCASE              */}
-        {/* ============================================================ */}
-        <section id="workspace" className="max-w-6xl mx-auto px-4 sm:px-6 py-24">
-          <RevealOnScroll className="text-center max-w-2xl mx-auto mb-12 space-y-3">
+        {/* CHAPTER 2: FLEXIBLE INTERACTIVE 3D STUDIO & KNOWLEDGE SHOWCASE */}
+        <section id="workspace" className="max-w-6xl mx-auto px-4 sm:px-6 py-20">
+          <RevealOnScroll className="text-center max-w-2xl mx-auto mb-10 space-y-3">
             <span className="text-xs font-semibold uppercase tracking-widest text-aurora">
-              Interactive Workspace
+              Interactive 3D &amp; Knowledge
             </span>
             <h2 className="font-display font-bold tracking-tight text-3xl sm:text-5xl">
-              Everything you build, side by side.
+              Learn visually. Explore in 3D.
             </h2>
             <p className="text-sm text-[#475569] dark:text-[#94A3B8]">
-              Switch tabs below to preview Aether&apos;s glassmorphic chat stream, live React Artifacts, HITL MCP approvals, and Python WASM sandbox.
+              Rotate, zoom, switch lighting, or drop your own <code className="font-mono text-aurora">.glb</code>, <code className="font-mono text-aurora">.obj</code>, or <code className="font-mono text-aurora">.stl</code> 3D models right here — or switch tabs to preview real-time research and document learning.
             </p>
           </RevealOnScroll>
 
@@ -300,28 +290,28 @@ export function LandingPage() {
             <div
               style={{
                 transform: `rotateX(${showcaseTiltDeg.toFixed(2)}deg)`,
-                transition: "transform 180ms ease-out",
+                transition: "transform 200ms ease-out",
               }}
-              className="rounded-3xl glass-elevated shadow-[0_30px_90px_rgba(15,23,42,0.28)] overflow-hidden border border-black/10 dark:border-white/15"
+              className="rounded-3xl glass-elevated shadow-[0_30px_90px_rgba(15,23,42,0.24)] overflow-hidden border border-black/10 dark:border-white/15"
             >
-              {/* Mock Window Bar + Interactive Preview Tabs */}
+              {/* Window Bar + Tabs */}
               <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-black/10 dark:border-white/10 bg-black/[0.03] dark:bg-white/[0.03]">
                 <div className="flex items-center gap-2">
                   <span className="w-3 h-3 rounded-full bg-rose-400/80" />
                   <span className="w-3 h-3 rounded-full bg-amber-400/80" />
                   <span className="w-3 h-3 rounded-full bg-emerald-400/80" />
                   <span className="ml-2 text-xs font-mono text-[#64748B]">
-                    aether.ai/chat · gemini-3-flash-preview
+                    aether.ai · interactive-studio
                   </span>
                 </div>
 
                 <div className="flex flex-wrap gap-1 p-1 rounded-xl bg-black/5 dark:bg-white/10 text-xs">
                   {(
                     [
-                      { id: "chat", label: "Thinking & Math" },
-                      { id: "artifact", label: "React Artifact" },
-                      { id: "mcp", label: "MCP Approval" },
-                      { id: "python", label: "Python WASM" },
+                      { id: "3d", label: "3D Model Studio" },
+                      { id: "knowledge", label: "Live Search Q&A" },
+                      { id: "documents", label: "Document Study" },
+                      { id: "voice", label: "Voice & Vision" },
                     ] as Array<{ id: PreviewTab; label: string }>
                   ).map((t) => (
                     <button
@@ -340,225 +330,193 @@ export function LandingPage() {
                 </div>
               </div>
 
-              {/* Dynamic Preview Canvas */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[360px]">
-                <div className="lg:col-span-5 p-6 border-b lg:border-b-0 lg:border-r border-black/10 dark:border-white/10 space-y-4">
-                  <div className="ml-auto max-w-[90%] rounded-2xl px-4 py-3 bg-[#E6EEF9] dark:bg-[#172136] text-xs leading-relaxed">
-                    {previewTab === "chat" &&
-                      "Derive the closed-form solution for discounted cash flow and explain it concisely."}
-                    {previewTab === "artifact" &&
-                      "Build a responsive SaaS MRR dashboard artifact in React with Tailwind & Recharts."}
-                    {previewTab === "mcp" &&
-                      "Query my connected Supabase MCP database for this week's active signups."}
-                    {previewTab === "python" &&
-                      "Run a damped sine wave simulation in Python and plot the output curve."}
-                  </div>
-
-                  <div className="flex items-start gap-3">
-                    <AetherMark size={20} spinning />
-                    <div className="space-y-2.5 text-xs flex-1">
-                      <div className="px-3 py-2 rounded-xl bg-aurora/10 border border-aurora/20 text-aurora font-mono text-[11px]">
-                        Thought for 1.4s · 100% live-verified Gemini surface
-                      </div>
-                      <p className="text-[#475569] dark:text-[#CBD5E1] leading-relaxed">
-                        {previewTab === "chat" &&
-                          "Discounted Cash Flow sums future cash flows discounted by the required rate of return r across periods t = 1..n. KaTeX renders equations natively alongside syntax-highlighted code."}
-                        {previewTab === "artifact" &&
-                          "Compiled a live sandboxed React component with esm.sh import maps, live Edit mode, and versioned line-by-line Diff comparison."}
-                        {previewTab === "mcp" &&
-                          "Before running external MCP tools, Aether pauses and asks for your explicit approval — Allow once, Allow for this chat, or Deny."}
-                        {previewTab === "python" &&
-                          "Executed isolated Python 3 + NumPy + Matplotlib inside a Web Worker with your uploaded CSV files mounted at /data/."}
-                      </p>
-                    </div>
-                  </div>
+              {/* Showcase Body */}
+              {previewTab === "3d" ? (
+                <div className="p-5 sm:p-6">
+                  <Model3DViewer
+                    initialPreset="solar"
+                    heightClass="h-[340px] sm:h-[410px]"
+                  />
                 </div>
-
-                <div className="lg:col-span-7 p-6 bg-black/[0.02] dark:bg-black/25 flex flex-col justify-center">
-                  {previewTab === "chat" && (
-                    <div className="p-5 rounded-2xl glass-panel space-y-3 font-mono text-xs">
-                      <div className="text-[10px] uppercase tracking-wider text-aurora">
-                        KaTeX & Code Rendering
-                      </div>
-                      <div className="p-4 rounded-xl bg-white/80 dark:bg-midnight-900 text-center text-base font-display font-semibold">
-                        DCF = Σ [ CFₜ / (1 + r)ᵗ ]
-                      </div>
-                      <pre className="p-3.5 rounded-xl bg-[#0D1321] text-[#E2E8F0] overflow-x-auto">
-{`export const dcf = (flows: number[], r: number) =>
-  flows.reduce((acc, cf, i) => acc + cf / (1 + r) ** (i + 1), 0);`}
-                      </pre>
+              ) : (
+                <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[360px]">
+                  <div className="lg:col-span-5 p-6 border-b lg:border-b-0 lg:border-r border-black/10 dark:border-white/10 space-y-4">
+                    <div className="ml-auto max-w-[90%] rounded-2xl px-4 py-3 bg-[#E6EEF9] dark:bg-[#172136] text-xs leading-relaxed">
+                      {previewTab === "knowledge" &&
+                        "Explain the latest breakthroughs in solid-state batteries and how they compare to lithium-ion."}
+                      {previewTab === "documents" &&
+                        "Summarize key findings and risks from my uploaded 40-page annual research report."}
+                      {previewTab === "voice" &&
+                        "Hold up a diagram or ask a question out loud — get a calm spoken explanation in real time."}
                     </div>
-                  )}
 
-                  {previewTab === "artifact" && (
-                    <div className="p-5 rounded-2xl glass-panel space-y-4">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-semibold">MRR Dashboard Artifact · v2</span>
-                        <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-500 font-mono text-[10px]">
-                          LIVE SANDBOX
-                        </span>
+                    <div className="flex items-start gap-3">
+                      <AetherMark size={20} spinning />
+                      <div className="space-y-2.5 text-xs flex-1">
+                        <div className="px-3 py-2 rounded-xl bg-aurora/10 border border-aurora/20 text-aurora font-mono text-[11px]">
+                          Live Web Grounding · Verified Sources
+                        </div>
+                        <p className="text-[#475569] dark:text-[#CBD5E1] leading-relaxed">
+                          {previewTab === "knowledge" &&
+                            "Aether verifies current facts online before answering, giving you clear plain-language breakdowns with clickable source links — never outdated guesses."}
+                          {previewTab === "documents" &&
+                            "Upload PDFs, Word documents, or spreadsheets into a Project knowledge base. Aether indexes them with pgvector for instant cited answers."}
+                          {previewTab === "voice" &&
+                            "Natural two-way voice conversations with instant interruption support and live camera awareness for study diagrams, books, and objects."}
+                        </p>
                       </div>
-                      <div className="grid grid-cols-3 gap-3">
-                        {[
-                          { k: "MRR", v: "₹4,82,000" },
-                          { k: "Growth", v: "+28.4%" },
-                          { k: "Active", v: "1,420" },
-                        ].map((m) => (
-                          <div
-                            key={m.k}
-                            className="p-3 rounded-xl bg-white/70 dark:bg-midnight-900 border border-black/5 dark:border-white/10"
-                          >
-                            <div className="text-[10px] text-[#64748B]">{m.k}</div>
-                            <div className="font-display font-bold text-base mt-0.5">{m.v}</div>
+                    </div>
+                  </div>
+
+                  <div className="lg:col-span-7 p-6 bg-black/[0.02] dark:bg-black/25 flex flex-col justify-center">
+                    {previewTab === "knowledge" && (
+                      <div className="p-5 rounded-2xl glass-panel space-y-3 text-xs">
+                        <div className="text-[10px] uppercase tracking-wider text-aurora font-semibold">
+                          Structured Knowledge Summary
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                          <div className="p-3 rounded-xl bg-white/80 dark:bg-midnight-900">
+                            <div className="font-semibold">Energy Density</div>
+                            <p className="text-[#475569] dark:text-[#94A3B8] mt-1">
+                              Up to 400–500 Wh/kg vs ~250 Wh/kg in standard lithium-ion cells.
+                            </p>
                           </div>
-                        ))}
+                          <div className="p-3 rounded-xl bg-white/80 dark:bg-midnight-900">
+                            <div className="font-semibold">Safety &amp; Charging</div>
+                            <p className="text-[#475569] dark:text-[#94A3B8] mt-1">
+                              Non-flammable solid electrolyte with faster 10–80% charge cycles.
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap gap-2 pt-1">
+                          <span className="px-2.5 py-1 rounded-full bg-aurora/10 text-aurora text-[11px]">
+                            [1] Nature Energy · Verified
+                          </span>
+                          <span className="px-2.5 py-1 rounded-full bg-aurora/10 text-aurora text-[11px]">
+                            [2] IEA Battery Outlook · Verified
+                          </span>
+                        </div>
                       </div>
-                      <div className="flex items-end gap-2 h-24 pt-2">
-                        {[32, 45, 52, 64, 72, 86, 100].map((h, i) => (
-                          <div
-                            key={i}
-                            style={{ height: `${h}%` }}
-                            className="flex-1 rounded-t-lg bg-gradient-to-t from-[#4F46E5] to-[#06B6D4]"
-                          />
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                    )}
 
-                  {previewTab === "mcp" && (
-                    <div className="p-5 rounded-2xl border border-aurora/40 bg-aurora/[0.06] space-y-3">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-mono font-semibold flex items-center gap-2">
-                          <Plug className="w-4 h-4 text-aurora" /> execute_sql · Supabase MCP
-                        </span>
-                        <span className="text-[10px] font-semibold uppercase text-aurora">
-                          Approval Required
-                        </span>
+                    {previewTab === "documents" && (
+                      <div className="p-5 rounded-2xl glass-panel space-y-3 text-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="font-semibold">Climate_Policy_Report_2026.pdf</span>
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 text-[10px] font-semibold">
+                            INDEXED · 42 CHUNKS
+                          </span>
+                        </div>
+                        <ul className="space-y-2 text-[#475569] dark:text-[#CBD5E1] list-disc pl-4">
+                          <li>Solar + storage reached cost parity across 84% of surveyed grids.</li>
+                          <li>Grid transmission bottlenecks remain the primary deployment risk.</li>
+                          <li>Includes automatic citations pointing straight to matched sections.</li>
+                        </ul>
                       </div>
-                      <pre className="p-3 rounded-xl bg-black/10 dark:bg-black/35 text-[11px] font-mono overflow-x-auto">
-{`{ "query": "SELECT count(*) FROM profiles WHERE created_at > now() - interval '7 days';" }`}
-                      </pre>
-                      <div className="flex flex-wrap gap-2">
-                        <span className="px-3 py-1.5 rounded-lg bg-aurora text-white text-xs font-medium">
-                          Allow once
-                        </span>
-                        <span className="px-3 py-1.5 rounded-lg border border-aurora text-aurora text-xs font-medium">
-                          Allow for this chat
-                        </span>
-                        <span className="px-3 py-1.5 rounded-lg border border-black/15 dark:border-white/15 text-xs">
-                          Deny
-                        </span>
-                      </div>
-                    </div>
-                  )}
+                    )}
 
-                  {previewTab === "python" && (
-                    <div className="p-5 rounded-2xl bg-[#0D1321] text-[#E2E8F0] font-mono text-xs space-y-3">
-                      <div className="flex items-center justify-between text-[11px] text-[#94A3B8]">
-                        <span>Pyodide WASM Worker · /data/sales.csv mounted</span>
-                        <span className="text-emerald-400">Completed in 184ms</span>
+                    {previewTab === "voice" && (
+                      <div className="p-6 rounded-2xl glass-panel text-center space-y-3">
+                        <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-[#4F46E5] to-[#06B6D4] text-white flex items-center justify-center shadow-lg">
+                          <Mic className="w-6 h-6" />
+                        </div>
+                        <div className="font-display font-semibold text-base">
+                          Live Voice &amp; Camera Learning
+                        </div>
+                        <p className="text-xs text-[#475569] dark:text-[#94A3B8] max-w-md mx-auto">
+                          Ask questions hands-free while studying or share your camera view to explore textbooks, charts, and physical objects together.
+                        </p>
                       </div>
-                      <pre className="text-[#A5B4FC]">
-{`>>> import numpy as np
->>> x = np.linspace(0, 10, 40)
->>> print(f"Peak amplitude: {np.sin(x).max():.4f}")
-Peak amplitude: 0.9996`}
-                      </pre>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           </div>
         </section>
 
-        {/* ============================================================ */}
-        {/* CHAPTER 3: 3D TILT CAPABILITIES BENTO                        */}
-        {/* ============================================================ */}
-        <section id="features" className="max-w-6xl mx-auto px-4 sm:px-6 py-24">
-          <RevealOnScroll className="text-center max-w-2xl mx-auto mb-14 space-y-3">
+        {/* CHAPTER 3: CAPABILITIES */}
+        <section id="features" className="max-w-6xl mx-auto px-4 sm:px-6 py-20">
+          <RevealOnScroll className="text-center max-w-2xl mx-auto mb-12 space-y-3">
             <span className="text-xs font-semibold uppercase tracking-widest text-aurora">
-              Built for Builders
+              Designed for Clarity
             </span>
             <h2 className="font-display font-bold tracking-tight text-3xl sm:text-5xl">
-              Six production engines in one glass interface.
+              Built for curiosity, not clutter.
             </h2>
           </RevealOnScroll>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {[
               {
-                icon: Brain,
-                title: "Extended Thinking & Branching",
-                desc: "Inspect chain-of-thought accordions, edit any past prompt to fork sibling branches (< 1 / 2 >), and switch responses effortlessly.",
+                icon: Globe,
+                title: "Real-Time Web Grounding",
+                desc: "Every answer checks live sources automatically for current leaders, breaking news, prices, and recent discoveries.",
               },
               {
-                icon: Code2,
-                title: "Live React, SVG & Mermaid Artifacts",
-                desc: "Origin-isolated sandbox with esm.sh imports (Recharts, Lucide, Framer Motion), live in-panel code editing, and version diffing.",
+                icon: Box,
+                title: "Flexible 3D Model Studio",
+                desc: "Explore built-in 3D science models or drag-and-drop your own .GLB, .GLTF, .OBJ, or .STL files, then snap a view to ask AI.",
               },
               {
-                icon: Plug,
-                title: "MCP Tool Calling with HITL",
-                desc: "Connect remote Streamable HTTP or SSE MCP servers with AES-256-GCM encrypted tokens, SSRF guards, and inline approval cards.",
+                icon: BookOpen,
+                title: "Pure Knowledge Assistant",
+                desc: "Focused on clear explanations, history, science, business, and everyday learning — free from unwanted code clutter.",
               },
               {
                 icon: Database,
-                title: "Projects & Supabase pgvector RAG",
-                desc: "Upload PDFs, DOCX, Excel, and code into private Storage buckets with automatic 768-dim embeddings and instant vector retrieval.",
+                title: "Document Knowledge Bases",
+                desc: "Upload PDFs, Word files, and spreadsheets to build personal research folders with instant semantic recall.",
               },
               {
-                icon: Mic,
-                title: "Live Voice & Camera Vision",
-                desc: "Native Gemini Live WebSocket PCM audio with instant barge-in interruption plus real-time camera frame streaming.",
+                icon: Brain,
+                title: "Step-by-Step Reasoning",
+                desc: "Toggle Extended Thinking whenever you want to see how complex questions are broken down clearly.",
               },
               {
-                icon: Terminal,
-                title: "Pyodide WASM Python Sandbox",
-                desc: "Run Python 3, NumPy, Pandas, and Matplotlib charts safely in a Web Worker without waiting for remote containers.",
+                icon: ShieldCheck,
+                title: "Private & Synced",
+                desc: "Google Sign-In, Brevo Email OTP security, Incognito mode, and clean one-click export or account control.",
               },
-            ].map((feat, idx) => (
-              <RevealOnScroll key={feat.title} delayMs={idx * 70}>
-                <TiltCard3D className="p-6 h-full">
-                  <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#4F46E5]/20 to-[#06B6D4]/20 text-aurora flex items-center justify-center mb-4">
-                    <feat.icon className="w-5 h-5" />
-                  </div>
-                  <h3 className="font-display font-semibold text-lg mb-2">{feat.title}</h3>
-                  <p className="text-xs leading-relaxed text-[#475569] dark:text-[#94A3B8]">
-                    {feat.desc}
-                  </p>
-                </TiltCard3D>
-              </RevealOnScroll>
-            ))}
+            ].map((feat, idx) => {
+              const Icon = feat.icon;
+              return (
+                <RevealOnScroll key={feat.title} delayMs={idx * 60}>
+                  <TiltCard3D maxTilt={6} className="p-6 h-full space-y-3">
+                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#4F46E5]/15 to-[#06B6D4]/20 text-aurora flex items-center justify-center">
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <h3 className="font-display font-semibold text-base">{feat.title}</h3>
+                    <p className="text-xs text-[#475569] dark:text-[#94A3B8] leading-relaxed">
+                      {feat.desc}
+                    </p>
+                  </TiltCard3D>
+                </RevealOnScroll>
+              );
+            })}
           </div>
         </section>
 
-        {/* ============================================================ */}
-        {/* CHAPTER 4: GEMINI ENGINE & LIVE PREFLIGHT LINEUP             */}
-        {/* ============================================================ */}
-        <section id="gemini" className="max-w-6xl mx-auto px-4 sm:px-6 py-24">
+        {/* CHAPTER 4: VERIFIED MULTI-PROVIDER MODELS */}
+        <section id="models" className="max-w-6xl mx-auto px-4 sm:px-6 py-20">
           <RevealOnScroll className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <div className="lg:col-span-5 space-y-4">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-aurora">
-                <Cpu className="w-4 h-4" /> Pure Google Gemini Stack
+              <span className="text-xs font-semibold uppercase tracking-widest text-aurora">
+                Live-Verified AI Engines
               </span>
               <h2 className="font-display font-bold tracking-tight text-3xl sm:text-4xl">
-                Verified before launch. Zero broken models.
+                Only working models, tested live.
               </h2>
               <p className="text-sm text-[#475569] dark:text-[#94A3B8] leading-relaxed">
-                Aether automatically probes your key across both Google AI Studio and Vertex AI Express Mode before startup, surfacing only models that respond live with real-time latency telemetry.
+                Aether automatically tests configured providers (Google Gemini, Cohere, NVIDIA NIM, OpenRouter, xKiro, and Agnes AI) and surfaces only responsive models in your workspace.
               </p>
-              <div className="space-y-2 pt-2 text-xs">
-                {[
-                  "Server-side API key proxy — secrets never touch browser memory",
-                  "Real-time INR (₹) cost & token analytics dashboard",
-                  "Native Google Search grounding with inline citations",
-                ].map((pt) => (
-                  <div key={pt} className="flex items-center gap-2">
-                    <ShieldCheck className="w-4 h-4 text-aurora shrink-0" />
-                    <span>{pt}</span>
-                  </div>
-                ))}
+              <div className="pt-2">
+                <Link
+                  href="/chat"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-aurora hover:bg-aurora-hover text-white text-xs font-semibold transition-all"
+                >
+                  Start Asking Now <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
               </div>
             </div>
 
@@ -577,8 +535,12 @@ Peak amplitude: 0.9996`}
                     {m.description}
                   </p>
                   <div className="mt-3 pt-2 border-t border-black/5 dark:border-white/10 flex items-center justify-between text-[10px] font-mono text-[#64748B]">
-                    <span>{(m.contextWindow / 1_000_000).toFixed(0)}M context</span>
-                    <span>{m.supportsThinking ? "Thinking + Vision" : "Fast Vision"}</span>
+                    <span>
+                      {m.contextWindow >= 1_000_000
+                        ? `${(m.contextWindow / 1_000_000).toFixed(0)}M context`
+                        : `${Math.round(m.contextWindow / 1000)}K context`}
+                    </span>
+                    <span>{m.supportsThinking ? "Thinking + Search" : "Fast Search"}</span>
                   </div>
                 </TiltCard3D>
               ))}
@@ -586,19 +548,17 @@ Peak amplitude: 0.9996`}
           </RevealOnScroll>
         </section>
 
-        {/* ============================================================ */}
-        {/* CHAPTER 5: RAZORPAY INR PRICING                              */}
-        {/* ============================================================ */}
-        <section id="pricing" className="max-w-6xl mx-auto px-4 sm:px-6 py-24">
-          <RevealOnScroll className="text-center max-w-2xl mx-auto mb-14 space-y-3">
+        {/* CHAPTER 5: RAZORPAY INR PRICING */}
+        <section id="pricing" className="max-w-6xl mx-auto px-4 sm:px-6 py-20">
+          <RevealOnScroll className="text-center max-w-2xl mx-auto mb-12 space-y-3">
             <span className="text-xs font-semibold uppercase tracking-widest text-aurora">
               Simple INR Pricing via Razorpay
             </span>
             <h2 className="font-display font-bold tracking-tight text-3xl sm:text-5xl">
-              Start free. Scale on UPI or Card.
+              Start free. Upgrade anytime.
             </h2>
             <p className="text-sm text-[#475569] dark:text-[#94A3B8]">
-              Automatic 24-hour token resets plus rollover {TOKEN_PACK_1M.name} ({TOKEN_PACK_1M.priceLabel}) whenever you need extra headroom.
+              Automatic 24-hour token resets plus rollover {TOKEN_PACK_1M.name} ({TOKEN_PACK_1M.priceLabel}) via UPI or Card.
             </p>
           </RevealOnScroll>
 
@@ -607,9 +567,9 @@ Peak amplitude: 0.9996`}
               const plan = BILLING_PLANS[tierKey];
               const featured = tierKey === "pro";
               return (
-                <RevealOnScroll key={tierKey} delayMs={idx * 90}>
+                <RevealOnScroll key={tierKey} delayMs={idx * 80}>
                   <TiltCard3D
-                    maxTilt={7}
+                    maxTilt={6}
                     className={`p-6 h-full flex flex-col justify-between space-y-6 ${
                       featured ? "ring-2 ring-aurora/60" : ""
                     }`}
@@ -652,20 +612,18 @@ Peak amplitude: 0.9996`}
           </div>
         </section>
 
-        {/* ============================================================ */}
-        {/* CHAPTER 6: FINAL CTA & FOOTER                                */}
-        {/* ============================================================ */}
-        <section className="max-w-5xl mx-auto px-4 sm:px-6 pt-10 pb-24">
+        {/* CHAPTER 6: FINAL CTA & FOOTER */}
+        <section className="max-w-5xl mx-auto px-4 sm:px-6 pt-8 pb-20">
           <RevealOnScroll>
             <div className="rounded-3xl glass-elevated p-8 sm:p-14 text-center space-y-6 shadow-2xl border border-aurora/25">
               <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-[#4F46E5]/20 to-[#06B6D4]/20 mx-auto">
                 <Zap className="w-7 h-7 text-aurora" />
               </div>
               <h2 className="font-display font-bold tracking-tight text-3xl sm:text-5xl">
-                Ready to step inside Aether?
+                Ready to explore with Aether?
               </h2>
               <p className="text-sm sm:text-base text-[#475569] dark:text-[#94A3B8] max-w-xl mx-auto">
-                Sign in with Google in one click to sync your chats, Projects, RAG knowledge bases, and token budget across every device.
+                Sign in with Google or Email OTP to sync your chats, study documents, preferences, and 3D explorations across devices.
               </p>
               <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
                 <Link
@@ -688,7 +646,7 @@ Peak amplitude: 0.9996`}
           <footer className="mt-14 pt-6 border-t border-black/10 dark:border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#64748B]">
             <div className="flex items-center gap-2">
               <AetherMark size={18} />
-              <span>Aether AI · Powered by Google Gemini, Supabase & Razorpay</span>
+              <span>Aether AI · Universal Knowledge &amp; Interactive 3D Workspace</span>
             </div>
             <div className="flex items-center gap-5">
               <Link href="/login" className="hover:text-aurora">

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type { GenerateContentResponse } from "@google/genai";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { createGeminiClient } from "@/lib/ai/gemini-client";
-import { getGeminiApiKey } from "@/lib/ai/gemini-config";
+import { getVerifiedGeminiConnection } from "@/lib/ai/gemini-probe";
 import { getAllVerifiedModels } from "@/lib/ai/multi-probe";
 import {
   buildGeminiTools,
@@ -40,10 +40,8 @@ export async function POST(req: NextRequest) {
     const { provider, apiModelId } = parseModelId(firstModel.id);
 
     if (provider === "google") {
-      const apiKey = getGeminiApiKey();
-      const surface =
-        snapshot.geminiSurface === "vertex-express" ? "vertex-express" : "ai-studio";
-      const sdk = apiKey ? createGeminiClient(apiKey, surface) : null;
+      const conn = await getVerifiedGeminiConnection();
+      const sdk = conn.apiKey ? createGeminiClient(conn.apiKey, conn.surface) : null;
       if (!sdk) return NextResponse.json({ title: fallback, sources: [] });
 
       let response: GenerateContentResponse;

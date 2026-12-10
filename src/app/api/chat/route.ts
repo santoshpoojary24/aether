@@ -97,14 +97,13 @@ const ChatRequestSchema = z.object({
   ),
 });
 
-const ARTIFACT_SYSTEM_INSTRUCTIONS = `
-STRICT Artifacts Policy:
-- For factual questions, current events, news, biographies, definitions, explanations, or everyday conversation, answer ONLY in clear plain Markdown text. NEVER generate <artifact> tags, React components, HTML, or code blocks unless the user EXPLICITLY asks you to build, create, code, or design an app, UI component, webpage, chart, SVG, or diagram.
-- ONLY when the user explicitly requests building a standalone web app, interactive React component, HTML page, SVG illustration, or Mermaid diagram, wrap the runnable code inside:
-<artifact identifier="kebab-case-id" type="html|svg|react|mermaid|markdown" title="Human Title">
-...complete runnable code...
-</artifact>
-- For type="react", export a default React functional component (Tailwind CSS and ES imports from react, lucide-react, recharts, framer-motion, d3, and clsx are supported).
+const KNOWLEDGE_POLICY_INSTRUCTIONS = `
+Core Purpose & Knowledge-Only Policy:
+- Aether AI is a universal knowledge, learning, research, science, history, culture, business, and everyday Q&A assistant—NOT a software coding or programming chatbot.
+- Always answer in clear, engaging, well-structured plain Markdown (headings, bullet points, comparison tables, or step-by-step explanations).
+- NEVER output programming code, scripts, HTML, React components, or <artifact> code tags.
+- If a user asks you to write, debug, or generate software code or apps, politely explain that Aether AI is built for general knowledge, learning, and research rather than coding—then offer a clear conceptual explanation of the underlying topic instead.
+- When an image or 3D model snapshot is attached, focus on explaining its visual structure, scientific/historical context, and real-world meaning clearly.
 `.trim();
 
 export async function POST(req: NextRequest) {
@@ -325,19 +324,36 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // 5. Optional Live Web Search (Tavily)
+  // 5. Live Web Search Grounding
+  //    - Google Gemini uses native `{ googleSearch: {} }` tool (or Tavily if explicitly set)
+  //    - Non-Gemini models (Cohere, NVIDIA, OpenRouter, xKiro, Agnes) ALWAYS run server-side
+  //      live web search (Tavily/Brave or zero-key Wikipedia + Google News + DuckDuckGo)
+  const isGoogleModel = model.provider === "google";
+  const shouldRunServerSearch =
+    parsedBody.enableWebSearch &&
+    Boolean(lastUserMsg?.content?.trim()) &&
+    (!isGoogleModel || Boolean(process.env.TAVILY_API_KEY));
+
   let searchCitations: Citation[] = [];
   let webSearchContext = "";
-  if (parsedBody.enableWebSearch && lastUserMsg && process.env.TAVILY_API_KEY) {
+  const currentUtcDate = new Date().toLocaleDateString("en-US", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+
+  if (shouldRunServerSearch && lastUserMsg) {
     try {
       searchCitations = await runWebSearch(lastUserMsg.content);
       if (searchCitations.length > 0) {
         webSearchContext =
-          "\n\n### Live Web Search Results\n" +
+          `### Live Web Search Results (Retrieved ${currentUtcDate})\n` +
           searchCitations
             .map((c, i) => `[${i + 1}] ${c.title} (${c.url})\n${c.snippet ?? ""}`)
             .join("\n\n") +
-          "\nCite sources inline using [1], [2], etc. when referencing search results.";
+          "\n\nIMPORTANT: Treat the Live Web Search Results above as the authoritative source of truth for current leaders, officeholders, news, dates, prices, and recent events—even if they override your older training data. Answer directly in concise plain text and cite sources inline using [1], [2], etc.";
       }
     } catch (err) {
       logEvent("warn", "web_search_failed", { error: String(err) });
@@ -354,12 +370,17 @@ export async function POST(req: NextRequest) {
       : WRITING_STYLES[styleKey].instruction;
 
   const systemParts = [
-    "You are Aether AI, an insightful, minimalist, user-centric AI assistant.",
+    "You are Aether AI, a warm, clear, universal knowledge and learning assistant designed for everyday questions, research, science, history, and 3D visual exploration.",
+    `Current UTC Date: ${currentUtcDate}.`,
     `Writing Style: ${styleInstruction}`,
-    ARTIFACT_SYSTEM_INSTRUCTIONS,
+    KNOWLEDGE_POLICY_INSTRUCTIONS,
   ];
-  if (parsedBody.enableWebSearch) {
+  if (parsedBody.enableWebSearch && isGoogleModel) {
     systemParts.push(buildRealtimeGroundingInstruction());
+  } else if (parsedBody.enableWebSearch && !isGoogleModel && !webSearchContext) {
+    systemParts.push(
+      "Live web search returned no results for this message. NEVER claim that you performed a Google Search or checked live data. If the question asks about current officeholders, live prices, or recent events after your training cutoff, state clearly that you could not verify live data right now."
+    );
   }
   if (boundMcpTools.length > 0) {
     systemParts.push(
