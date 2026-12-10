@@ -36,9 +36,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ title: fallback, sources: [] });
     }
 
-    const promptText = `Generate a concise 3-5 word title for a chat starting with this prompt. Return ONLY the title without quotes or punctuation:
-
-${String(message).slice(0, 400)}`;
+    const promptText = `Generate a concise 3-5 word title for a chat starting with this prompt. Return ONLY the title without quotes or punctuation:\n\n${String(message).slice(0, 400)}`;
     const { provider, apiModelId } = parseModelId(firstModel.id);
 
     if (provider === "google") {

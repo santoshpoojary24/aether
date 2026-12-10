@@ -126,7 +126,7 @@ function getErrorStatus(err: unknown): number | undefined {
     if (typeof record.code === "number") return record.code;
   }
   const msg = String((err as Error)?.message ?? err ?? "");
-  const m = msg.match(/(400|401|403|404|429|500|503)/);
+  const m = msg.match(/\b(400|401|403|404|429|500|503)\b/);
   return m ? Number(m[1]) : undefined;
 }
 
@@ -275,15 +275,12 @@ async function* streamFromOpenAICompatible(
             : `data:${att.mimeType};base64,${att.base64Data}`;
           imageParts.push({ type: "image_url", image_url: { url: dataUrl } });
         } else if (att.extractedText) {
-          textChunks.push(`[Attached file: ${att.name}]
-${att.extractedText.slice(0, 18000)}`);
+          textChunks.push(`[Attached file: ${att.name}]\n${att.extractedText.slice(0, 18000)}`);
         }
       }
     }
     if (m.content) textChunks.push(m.content);
-    const combinedText = textChunks.join("
-
-") || "Analyze the attached content.";
+    const combinedText = textChunks.join("\n\n") || "Analyze the attached content.";
 
     if (imageParts.length > 0) {
       oaiMessages.push({
@@ -375,8 +372,7 @@ ${att.extractedText.slice(0, 18000)}`);
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
 
-        const lines = buffer.split("
-");
+        const lines = buffer.split("\n");
         buffer = lines.pop() ?? "";
 
         for (const rawLine of lines) {
@@ -524,8 +520,7 @@ export async function* streamFromProvider(
           parts.push({ inlineData: { mimeType: att.mimeType, data: cleanB64 } });
         } else if (att.extractedText) {
           parts.push({
-            text: `[Attached file: ${att.name}]
-${att.extractedText.slice(0, 18000)}`,
+            text: `[Attached file: ${att.name}]\n${att.extractedText.slice(0, 18000)}`,
           });
         }
       }
@@ -545,9 +540,7 @@ ${att.extractedText.slice(0, 18000)}`,
 
   const effectiveSystemInstruction =
     enableGoogleSearch && !opts.systemPrompt.includes("Grounding with Google Search is enabled")
-      ? `${opts.systemPrompt}
-
-${buildRealtimeGroundingInstruction()}`
+      ? `${opts.systemPrompt}\n\n${buildRealtimeGroundingInstruction()}`
       : opts.systemPrompt;
 
   let activeSurface: GeminiSurface = await getVerifiedSurface();
