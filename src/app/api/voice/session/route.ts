@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { checkRateLimit } from "@/lib/security/rate-limit";
+import { getAllProviderKeyStatus } from "@/lib/ai/provider-registry";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,9 +15,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
   }
 
-  const liveKey = process.env.GEMINI_LIVE_CLIENT_KEY;
+  const liveKey = process.env.GEMINI_LIVE_CLIENT_KEY?.trim();
   const model = process.env.GEMINI_LIVE_MODEL || "gemini-2.0-flash-exp";
-  const hasGemini = Boolean(process.env.GOOGLE_GENERATIVE_AI_API_KEY);
+  const keys = getAllProviderKeyStatus();
+  const hasAnyProvider = Object.values(keys).some(Boolean);
 
   if (liveKey) {
     return NextResponse.json({
@@ -30,9 +32,9 @@ export async function POST(req: NextRequest) {
   }
 
   return NextResponse.json({
-    mode: hasGemini ? "gemini-multimodal-stream" : "browser-fallback",
+    mode: hasAnyProvider ? "gemini-multimodal-stream" : "browser-fallback",
     model: "gemini-2.5-flash",
-    supportsLiveCamera: hasGemini,
+    supportsLiveCamera: hasAnyProvider,
     supportsBargeIn: true,
     frameIntervalMs: 2000,
   });

@@ -26,11 +26,11 @@ export function Model3DStudioModal({
       aria-modal="true"
       aria-label="3D Model Explorer"
     >
-      <div className="w-full max-w-3xl rounded-3xl glass-elevated shadow-2xl border border-black/10 dark:border-white/15 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+      <div className="w-full max-w-3xl rounded-3xl glass-elevated shadow-2xl border border-black/10 dark:border-white/15 overflow-hidden transition-all duration-200">
         <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-black/10 dark:border-white/10">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#4F46E5]/15 to-[#06B6D4]/20 text-aurora flex items-center justify-center">
-              <Box className="w-4.5 h-4.5" />
+              <Box className="w-5 h-5" />
             </div>
             <div>
               <h2 className="font-display font-semibold text-base">Interactive 3D Studio</h2>

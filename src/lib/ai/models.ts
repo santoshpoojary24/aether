@@ -152,6 +152,20 @@ export const MODEL_CATALOG: ModelConfig[] = [
 
   // --- Cohere ---
   {
+    id: "cohere:command-a-vision-07-2025",
+    name: "Cohere Command A Vision",
+    provider: "cohere",
+    contextWindow: 128_000,
+    supportsVision: true,
+    supportsThinking: false,
+    supportsTools: false,
+    description: "Cohere multimodal vision model for reading images, charts, tables & OCR",
+    badge: "Vision",
+    minPlan: "free",
+    costPer1MInputUsd: 2.5,
+    costPer1MOutputUsd: 10.0,
+  },
+  {
     id: "cohere:command-a-plus-05-2026",
     name: "Cohere Command A+",
     provider: "cohere",
@@ -209,6 +223,34 @@ export const MODEL_CATALOG: ModelConfig[] = [
   },
 
   // --- NVIDIA NIM ---
+  {
+    id: "nvidia:meta/llama-3.2-90b-vision-instruct",
+    name: "Llama 3.2 90B Vision (NVIDIA)",
+    provider: "nvidia",
+    contextWindow: 128_000,
+    supportsVision: true,
+    supportsThinking: false,
+    supportsTools: false,
+    description: "Multimodal Llama 3.2 90B Vision model on NVIDIA NIM for image understanding",
+    badge: "Vision",
+    minPlan: "free",
+    costPer1MInputUsd: 0.4,
+    costPer1MOutputUsd: 0.6,
+  },
+  {
+    id: "nvidia:meta/llama-3.2-11b-vision-instruct",
+    name: "Llama 3.2 11B Vision (NVIDIA)",
+    provider: "nvidia",
+    contextWindow: 128_000,
+    supportsVision: true,
+    supportsThinking: false,
+    supportsTools: false,
+    description: "Fast multimodal Llama 3.2 11B Vision model on NVIDIA NIM",
+    badge: "Vision",
+    minPlan: "free",
+    costPer1MInputUsd: 0.15,
+    costPer1MOutputUsd: 0.3,
+  },
   {
     id: "nvidia:meta/llama-3.3-70b-instruct",
     name: "Llama 3.3 70B (NVIDIA)",
@@ -312,6 +354,20 @@ export const MODEL_CATALOG: ModelConfig[] = [
 
   // --- Agnes AI ---
   {
+    id: "agnes:agnes-3.0-flash",
+    name: "Agnes 3.0 Flash",
+    provider: "agnes",
+    contextWindow: 512_000,
+    supportsVision: true,
+    supportsThinking: true,
+    supportsTools: true,
+    description: "Latest Agnes 3.0 multimodal model for fast knowledge & visual Q&A",
+    badge: "Agnes",
+    minPlan: "free",
+    costPer1MInputUsd: 0.2,
+    costPer1MOutputUsd: 0.5,
+  },
+  {
     id: "agnes:agnes-2.5-flash",
     name: "Agnes 2.5 Flash",
     provider: "agnes",
@@ -410,7 +466,7 @@ export function getModelConfig(qualifiedId: string): ModelConfig {
   const isVision =
     provider === "google" ||
     provider === "agnes" ||
-    /(vision|vl|omni|4o|claude|gemma-4|gemini)/i.test(lower);
+    /(vision|vl|omni|4o|claude|opus|sonnet|gemma-4|gemma-3|gemini|pixtral|gpt-5|sol|terra)/i.test(lower);
 
   const badgeMap: Record<AIProvider, string> = {
     google: lower.includes("pro") ? "Pro" : lower.includes("lite") ? "Fast" : "Gemini",

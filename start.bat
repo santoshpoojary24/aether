@@ -24,20 +24,20 @@ if errorlevel 1 (
 for /f %%v in ('node -v') do set NODE_VER=%%v
 echo [OK] Detected Node.js %NODE_VER%
 
-REM 2. Create .env.local on first run and prompt for Gemini API Key
+REM 2. Create .env.local on first run and prompt for an AI API Key
 if not exist ".env.local" (
   echo.
   echo [SETUP] First-time setup: creating .env.local from .env.example...
   copy /Y ".env.example" ".env.local" >nul
   echo.
-  echo You only need a Google Gemini API Key to start chatting immediately.
-  echo ^(Optional keys like Supabase, Razorpay, and Brevo can be added later in .env.local.^)
+  echo Paste a Google Gemini API Key to start immediately, or press ENTER
+  echo to edit .env.local in Notepad ^(supports Gemini, Cohere, NVIDIA, OpenRouter, xKiro, Agnes^).
   echo.
   set "GEMINI_INPUT="
-  set /p "GEMINI_INPUT=Paste your Gemini API Key (or press ENTER to edit .env.local in Notepad): "
+  set /p "GEMINI_INPUT=Paste your Gemini API Key (or press ENTER to open Notepad): "
   if not "%GEMINI_INPUT%"=="" (
-    powershell -NoProfile -ExecutionPolicy Bypass -Command "$c = Get-Content -Raw .env.local; $k = $env:GEMINI_INPUT; $c = $c -replace (?m)^GOOGLE_GENERATIVE_AI_API_KEY=.*$, (GOOGLE_GENERATIVE_AI_API_KEY= + $k); Set-Content -NoNewline .env.local $c"
-    echo [OK] Saved GOOGLE_GENERATIVE_AI_API_KEY to .env.local
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "$c = Get-Content -Raw '.env.local'; $k = $env:GEMINI_INPUT; $c = $c -replace '(?m)^GOOGLE_GENERATIVE_AI_API_KEY=.*$', ('GOOGLE_GENERATIVE_AI_API_KEY=' + $k); Set-Content -NoNewline '.env.local' $c"
+    echo [OK] Saved API key to .env.local
   ) else (
     echo Opening .env.local in Notepad. Add your keys, save, and close Notepad to continue...
     notepad ".env.local"
@@ -46,7 +46,7 @@ if not exist ".env.local" (
   echo [OK] Found existing .env.local configuration.
 )
 
-REM 3. Install dependencies if node_modules is missing (uses npm.cmd to bypass PowerShell script policy)
+REM 3. Install dependencies if node_modules is missing (uses npm.cmd to bypass PowerShell policy)
 if not exist "node_modules\.bin\next.cmd" (
   echo.
   echo [STEP 1/3] Installing dependencies ^(first time takes ~1-2 minutes^)...
@@ -63,21 +63,10 @@ if not exist "node_modules\.bin\next.cmd" (
   echo [OK] Dependencies already installed.
 )
 
-REM 4. Run live Gemini model preflight check
+REM 4. Live-test all configured AI API keys
 echo.
-echo [STEP 2/3] Testing live Gemini models...
+echo [STEP 2/3] Testing configured AI API keys & live models...
 call npm.cmd run test:models
-if errorlevel 1 (
-  echo.
-  echo [WARN] Gemini model preflight reported an issue with your API key.
-  echo        You can still open the website and test/update keys in Settings.
-  set "EDIT_ENV="
-  set /p "EDIT_ENV=Press E to edit .env.local now, or press ENTER to launch anyway: "
-  if /i "%EDIT_ENV%"=="E" (
-    notepad ".env.local"
-    call npm.cmd run test:models
-  )
-)
 
 REM 5. Start Next.js server & automatically open browser
 echo.

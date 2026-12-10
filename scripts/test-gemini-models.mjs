@@ -48,6 +48,7 @@ const COMPAT_PROVIDERS = [
     baseUrl: "https://api.cohere.ai/compatibility/v1",
     modelsUrl: "https://api.cohere.com/v1/models?endpoint=chat&page_size=50",
     priorityModels: [
+      "command-a-vision-07-2025",
       "command-a-plus-05-2026",
       "command-a-03-2025",
       "command-r-plus-08-2024",
@@ -61,6 +62,8 @@ const COMPAT_PROVIDERS = [
     baseUrl: "https://integrate.api.nvidia.com/v1",
     modelsUrl: "https://integrate.api.nvidia.com/v1/models",
     priorityModels: [
+      "meta/llama-3.2-90b-vision-instruct",
+      "meta/llama-3.2-11b-vision-instruct",
       "meta/llama-3.3-70b-instruct",
       "deepseek-ai/deepseek-r1",
       "qwen/qwen2.5-coder-32b-instruct",
@@ -89,6 +92,7 @@ const COMPAT_PROVIDERS = [
     baseUrl: "https://api.xkiro.com/v1",
     modelsUrl: "https://api.xkiro.com/v1/models",
     priorityModels: [
+      "openai/gpt-5.6-sol",
       "anthropic/claude-opus-5.5",
       "anthropic/claude-sonnet-4.6",
       "openai/gpt-5.6-terra",
@@ -101,7 +105,7 @@ const COMPAT_PROVIDERS = [
     envVars: ["AGNES_KEY", "AGNES_API_KEY"],
     baseUrl: "https://apihub.agnes-ai.com/v1",
     modelsUrl: "https://apihub.agnes-ai.com/v1/models",
-    priorityModels: ["agnes-2.5-flash", "agnes-2.5-pro", "agnes-2.0-flash"],
+    priorityModels: ["agnes-3.0-flash", "agnes-2.5-flash", "agnes-2.5-pro", "agnes-2.0-flash"],
   },
 ];
 

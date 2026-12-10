@@ -64,6 +64,74 @@ import { CameraCaptureModal } from "@/components/chat/CameraCaptureModal";
 import { Model3DStudioModal } from "@/components/three/Model3DStudioModal";
 import type { BuiltIn3DPreset } from "@/components/three/Model3DViewer";
 
+
+function fileToDataUrl(file: File): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("Failed to read file"));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function compressImageIfNeeded(
+  file: File
+): Promise<{ file: File; dataUrl?: string; heicUnsupported?: boolean }> {
+  const isHeic = /\.(heic|heif)$/i.test(file.name) || /image\/hei[cf]/i.test(file.type);
+  const isImg =
+    file.type.startsWith("image/") ||
+    /\.(png|jpe?g|webp|gif|bmp|heic|heif)$/i.test(file.name);
+  if (!isImg) return { file };
+
+  if (file.type === "image/gif") {
+    const dataUrl = await fileToDataUrl(file).catch(() => undefined);
+    return { file, dataUrl };
+  }
+
+  try {
+    const rawDataUrl = await fileToDataUrl(file);
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Browser could not decode image"));
+      el.src = rawDataUrl;
+    });
+
+    const maxDim = 1536;
+    let { width, height } = img;
+    if (width > maxDim || height > maxDim) {
+      const ratio = Math.min(maxDim / width, maxDim / height);
+      width = Math.max(1, Math.round(width * ratio));
+      height = Math.max(1, Math.round(height * ratio));
+    }
+
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return { file, dataUrl: rawDataUrl };
+    ctx.drawImage(img, 0, 0, width, height);
+
+    const compressedDataUrl = canvas.toDataURL("image/jpeg", 0.84);
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((b) => resolve(b), "image/jpeg", 0.84)
+    );
+    if (!blob) return { file, dataUrl: compressedDataUrl };
+
+    const baseName = file.name.replace(/\.[^.]+$/, "") || "image";
+    return {
+      file: new File([blob], `${baseName}.jpg`, { type: "image/jpeg" }),
+      dataUrl: compressedDataUrl,
+    };
+  } catch {
+    if (isHeic) {
+      return { file, heicUnsupported: true };
+    }
+    const fallbackUrl = await fileToDataUrl(file).catch(() => undefined);
+    return { file, dataUrl: fallbackUrl };
+  }
+}
+
 export function ChatWorkspace() {
   const router = useRouter();
   const store = useChatStore();
@@ -166,20 +234,57 @@ export function ChatWorkspace() {
     setUploadingFile(true);
     setUploadError(null);
     try {
-      for (const file of Array.from(files)) {
+      for (const rawFile of Array.from(files)) {
+        const prepared = await compressImageIfNeeded(rawFile);
+        if (prepared.heicUnsupported) {
+          setUploadError(
+            `${rawFile.name} is an iPhone HEIC photo that this browser cannot decode directly. Please use JPEG/PNG or the Camera button.`
+          );
+          continue;
+        }
+
+        const file = prepared.file;
         const form = new FormData();
         form.append("file", file);
         if (store.activeProjectId) form.append("projectId", store.activeProjectId);
         if (store.activeConversationId) form.append("conversationId", store.activeConversationId);
         form.append("incognito", String(store.incognito));
 
-        const res = await fetch("/api/upload", { method: "POST", body: form });
-        if (res.ok) {
-          const att = await res.json();
-          store.addPendingAttachment(att);
-        } else {
+        try {
+          const res = await fetch("/api/upload", { method: "POST", body: form });
+          if (res.ok) {
+            const att = await res.json();
+            store.addPendingAttachment({
+              ...att,
+              base64Data: att.base64Data || prepared.dataUrl,
+            });
+            continue;
+          }
+          // Fallback: if server upload fails for an image, attach compressed local base64 directly
+          if (prepared.dataUrl && file.type.startsWith("image/")) {
+            store.addPendingAttachment({
+              id: crypto.randomUUID(),
+              name: file.name,
+              mimeType: file.type,
+              sizeBytes: file.size,
+              base64Data: prepared.dataUrl,
+            });
+            continue;
+          }
           const err = await res.json().catch(() => ({}));
           setUploadError(err.error || `Failed to upload ${file.name}`);
+        } catch {
+          if (prepared.dataUrl && file.type.startsWith("image/")) {
+            store.addPendingAttachment({
+              id: crypto.randomUUID(),
+              name: file.name,
+              mimeType: file.type,
+              sizeBytes: file.size,
+              base64Data: prepared.dataUrl,
+            });
+          } else {
+            setUploadError(`Network error while uploading ${file.name}.`);
+          }
         }
       }
     } catch {
@@ -770,7 +875,7 @@ export function ChatWorkspace() {
                             value={m.id}
                             className="bg-white dark:bg-midnight-900"
                           >
-                            {m.name} {m.latencyMs ? `(${m.latencyMs}ms)` : m.badge ? `(${m.badge})` : ""}
+                            {m.name}{m.supportsVision ? " · Vision" : ""}{m.latencyMs ? ` (${m.latencyMs}ms)` : ""}
                           </option>
                         ))}
                     </optgroup>
@@ -995,16 +1100,34 @@ export function ChatWorkspace() {
                       {isUser ? (
                         <div className="max-w-[85%] rounded-3xl px-4 py-3 bg-[#E6EEF9] dark:bg-[#172136] text-[15px]">
                           {msg.attachments && msg.attachments.length > 0 && (
-                            <div className="flex flex-wrap gap-2 mb-2">
-                              {msg.attachments.map((att) => (
-                                <div
-                                  key={att.id}
-                                  className="flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg bg-black/5 dark:bg-white/10"
-                                >
-                                  <FileText className="w-3.5 h-3.5 text-aurora" />
-                                  <span className="max-w-[160px] truncate">{att.name}</span>
-                                </div>
-                              ))}
+                            <div className="flex flex-wrap gap-2 mb-2.5">
+                              {msg.attachments.map((att) => {
+                                const imgSrc = att.base64Data || att.signedUrl;
+                                const isImg =
+                                  att.mimeType.startsWith("image/") ||
+                                  /\.(png|jpe?g|webp|gif)$/i.test(att.name || "");
+                                return isImg && imgSrc ? (
+                                  <div
+                                    key={att.id}
+                                    className="overflow-hidden rounded-2xl border border-black/10 dark:border-white/15 bg-black/5"
+                                  >
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img
+                                      src={imgSrc}
+                                      alt={att.name}
+                                      className="max-h-48 max-w-[240px] object-cover block"
+                                    />
+                                  </div>
+                                ) : (
+                                  <div
+                                    key={att.id}
+                                    className="flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg bg-black/5 dark:bg-white/10"
+                                  >
+                                    <FileText className="w-3.5 h-3.5 text-aurora shrink-0" />
+                                    <span className="max-w-[160px] truncate">{att.name}</span>
+                                  </div>
+                                );
+                              })}
                             </div>
                           )}
 
@@ -1163,6 +1286,13 @@ export function ChatWorkspace() {
           <div className="px-4 pb-5 pt-2">
             <form
               onSubmit={handleSend}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                if (e.dataTransfer.files?.length) {
+                  handleFileUpload(e.dataTransfer.files);
+                }
+              }}
               className="max-w-3xl mx-auto rounded-3xl glass-elevated shadow-lg p-3 transition-all focus-within:ring-2 focus-within:ring-aurora/30"
             >
               {uploadError && (
@@ -1181,7 +1311,16 @@ export function ChatWorkspace() {
                       key={att.id}
                       className="flex items-center gap-2 px-2.5 py-1 rounded-xl bg-black/5 dark:bg-white/10 text-xs"
                     >
-                      <FileText className="w-3.5 h-3.5 text-aurora" />
+                      {att.base64Data && att.mimeType.startsWith("image/") ? (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={att.base64Data}
+                          alt={att.name}
+                          className="w-7 h-7 rounded-lg object-cover border border-black/10 dark:border-white/15 shrink-0"
+                        />
+                      ) : (
+                        <FileText className="w-3.5 h-3.5 text-aurora shrink-0" />
+                      )}
                       <span className="max-w-[160px] truncate">{att.name}</span>
                       <button
                         type="button"
@@ -1197,6 +1336,13 @@ export function ChatWorkspace() {
               <textarea
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
+                onPaste={(e) => {
+                  const pastedFiles = e.clipboardData?.files;
+                  if (pastedFiles && pastedFiles.length > 0) {
+                    e.preventDefault();
+                    handleFileUpload(pastedFiles);
+                  }
+                }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey) {
                     e.preventDefault();

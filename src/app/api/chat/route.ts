@@ -7,6 +7,7 @@ import { decryptSecret } from "@/lib/security/crypto";
 import { assertSafeMcpUrl } from "@/lib/security/ssrf";
 import { streamFromProvider } from "@/lib/ai/providers";
 import { getModelConfig, WRITING_STYLES } from "@/lib/ai/models";
+import { getAllVerifiedModels } from "@/lib/ai/multi-probe";
 import { buildRealtimeGroundingInstruction } from "@/lib/ai/grounding";
 import { canAccessPlan, BILLING_PLANS } from "@/lib/razorpay/plans";
 import { estimateHistoryTokens, estimateTokens, trimMessagesToContextWindow } from "@/lib/chat/tokens";
@@ -133,7 +134,47 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const model = getModelConfig(parsedBody.modelId);
+  let model = getModelConfig(parsedBody.modelId);
+  let visionAutoRouteNote: string | null = null;
+
+  const isImageAttachment = (att: { mimeType?: string; name?: string }) =>
+    Boolean(
+      att.mimeType?.startsWith("image/") ||
+        /\.(png|jpe?g|webp|gif)$/i.test(att.name || "")
+    );
+
+  const hasAnyImageAttachment = parsedBody.messages.some((m) =>
+    (m.attachments ?? []).some((a) => isImageAttachment(a))
+  );
+
+  // Automatic Vision Routing: if the user uploaded an image while using a text-only model
+  // (e.g., Cohere Command A+ or Llama 3.3), switch seamlessly to a live vision-capable model!
+  if (hasAnyImageAttachment && !model.supportsVision) {
+    try {
+      const liveSnapshot = await getAllVerifiedModels(false);
+      const visionCandidates = liveSnapshot.models.filter((m) => m.supportsVision);
+      const bestVision =
+        visionCandidates.find((m) => m.provider === model.provider) ??
+        visionCandidates.find((m) => m.provider === "google") ??
+        visionCandidates.find((m) => m.provider === "cohere") ??
+        visionCandidates.find((m) => m.provider === "openrouter") ??
+        visionCandidates[0];
+
+      if (bestVision) {
+        visionAutoRouteNote = `Switched automatically from ${model.name} (text-only) to **${bestVision.name}** to read your image.`;
+        model = bestVision;
+      } else {
+        return new Response(
+          JSON.stringify({
+            error: `${model.name} is a text-only model and cannot read images, and no vision-capable model (such as Cohere Command A Vision, Google Gemini, OpenRouter Gemma 4, or NVIDIA Llama Vision) is currently active. Open Settings → Test & Refresh to verify a vision-capable model.`,
+          }),
+          { status: 400, headers: { "Content-Type": "application/json" } }
+        );
+      }
+    } catch {
+      // Keep original model if probe lookup fails
+    }
+  }
 
   // 1. Enforce Model Plan Tier Gating & Daily Token Budget + Bonus Reserve
   if (supabase && user) {
@@ -328,9 +369,13 @@ export async function POST(req: NextRequest) {
   //    - Google Gemini uses native `{ googleSearch: {} }` tool (or Tavily if explicitly set)
   //    - Non-Gemini models (Cohere, NVIDIA, OpenRouter, xKiro, Agnes) ALWAYS run server-side
   //      live web search (Tavily/Brave or zero-key Wikipedia + Google News + DuckDuckGo)
+  const latestHasImage = Boolean(
+    lastUserMsg?.attachments?.some((a) => isImageAttachment(a))
+  );
   const isGoogleModel = model.provider === "google";
   const shouldRunServerSearch =
     parsedBody.enableWebSearch &&
+    !latestHasImage &&
     Boolean(lastUserMsg?.content?.trim()) &&
     (!isGoogleModel || Boolean(process.env.TAVILY_API_KEY));
 
@@ -398,6 +443,41 @@ export async function POST(req: NextRequest) {
 
   const systemPrompt = systemParts.join("\n\n");
   const { trimmed } = trimMessagesToContextWindow(parsedBody.messages, model.contextWindow);
+
+  // Hydrate image attachments missing base64Data (e.g. after chat reload or follow-up turns)
+  if (hasAnyImageAttachment) {
+    for (const msg of trimmed) {
+      if (!msg.attachments?.length) continue;
+      for (const att of msg.attachments) {
+        if (!isImageAttachment(att) || att.base64Data) continue;
+        try {
+          if (supabase && user && att.storagePath && att.storagePath !== "inline") {
+            const { data: blob } = await supabase.storage
+              .from("attachments")
+              .download(att.storagePath);
+            if (blob) {
+              const ab = await blob.arrayBuffer();
+              const mime = att.mimeType.startsWith("image/") ? att.mimeType : "image/jpeg";
+              att.base64Data = `data:${mime};base64,${Buffer.from(ab).toString("base64")}`;
+              continue;
+            }
+          }
+          if (att.signedUrl && att.signedUrl.startsWith("https://")) {
+            const imgRes = await fetch(att.signedUrl, { signal: AbortSignal.timeout(6000) });
+            if (imgRes.ok) {
+              const ab = await imgRes.arrayBuffer();
+              const mime =
+                imgRes.headers.get("content-type")?.split(";")[0] ||
+                (att.mimeType.startsWith("image/") ? att.mimeType : "image/jpeg");
+              att.base64Data = `data:${mime};base64,${Buffer.from(ab).toString("base64")}`;
+            }
+          }
+        } catch {
+          // Best-effort image hydration
+        }
+      }
+    }
+  }
   const preApproved = new Set(parsedBody.approvedToolNames);
 
   // 7. Stream Normalized SSE + Server-Side Assistant Persistence
@@ -428,6 +508,10 @@ export async function POST(req: NextRequest) {
       const toolCalls: ToolCallRecord[] = [];
 
       try {
+        if (visionAutoRouteNote) {
+          send({ type: "thinking", delta: `${visionAutoRouteNote}\n` });
+          thinkingText += `${visionAutoRouteNote}\n`;
+        }
         for await (const event of streamFromProvider({
           modelId: model.id,
           systemPrompt,

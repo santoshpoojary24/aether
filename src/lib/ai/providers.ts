@@ -269,18 +269,25 @@ async function* streamFromOpenAICompatible(
 
     if (m.attachments?.length) {
       for (const att of m.attachments) {
-        if (att.base64Data && att.mimeType.startsWith("image/") && model.supportsVision) {
-          const dataUrl = att.base64Data.startsWith("data:")
-            ? att.base64Data
-            : `data:${att.mimeType};base64,${att.base64Data}`;
-          imageParts.push({ type: "image_url", image_url: { url: dataUrl } });
+        const isImageAtt =
+          att.mimeType.startsWith("image/") ||
+          /\.(png|jpe?g|webp|gif)$/i.test(att.name || "");
+        if (isImageAtt && (att.base64Data || att.signedUrl)) {
+          if (model.supportsVision) {
+            const urlVal = att.base64Data
+              ? att.base64Data.startsWith("data:")
+                ? att.base64Data
+                : `data:${att.mimeType || "image/jpeg"};base64,${att.base64Data}`
+              : att.signedUrl!;
+            imageParts.push({ type: "image_url", image_url: { url: urlVal } });
+          }
         } else if (att.extractedText) {
           textChunks.push(`[Attached file: ${att.name}]\n${att.extractedText.slice(0, 18000)}`);
         }
       }
     }
     if (m.content) textChunks.push(m.content);
-    const combinedText = textChunks.join("\n\n") || "Analyze the attached content.";
+    const combinedText = textChunks.join("\n\n") || (imageParts.length > 0 ? "Describe and explain what is shown in this image clearly." : "Analyze the attached content.");
 
     if (imageParts.length > 0) {
       oaiMessages.push({
@@ -514,11 +521,15 @@ export async function* streamFromProvider(
     const parts: Part[] = [];
     if (m.attachments?.length) {
       for (const att of m.attachments) {
-        if (att.base64Data && att.mimeType.startsWith("image/")) {
+        const isImageAtt =
+          att.mimeType.startsWith("image/") ||
+          /\.(png|jpe?g|webp|gif)$/i.test(att.name || "");
+        if (att.base64Data && isImageAtt) {
           const cleanB64 = att.base64Data.includes(",")
             ? att.base64Data.split(",")[1]
             : att.base64Data;
-          parts.push({ inlineData: { mimeType: att.mimeType, data: cleanB64 } });
+          const mime = att.mimeType.startsWith("image/") ? att.mimeType : "image/jpeg";
+          parts.push({ inlineData: { mimeType: mime, data: cleanB64 } });
         } else if (att.extractedText) {
           parts.push({
             text: `[Attached file: ${att.name}]\n${att.extractedText.slice(0, 18000)}`,
@@ -528,6 +539,7 @@ export async function* streamFromProvider(
     }
     if (m.content) parts.push({ text: m.content });
     if (parts.length === 0) parts.push({ text: "Analyze the attached content." });
+    else if (!m.content && parts.every((p) => "inlineData" in p)) parts.push({ text: "Describe and explain what is shown in this image clearly." });
     return { role: m.role === "assistant" ? "model" : "user", parts };
   });
 

@@ -37,12 +37,25 @@ export async function POST(req: NextRequest) {
 
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
-    const isImage = file.type.startsWith("image/");
+
+    const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+    const inferredMimeByExt: Record<string, string> = {
+      jpg: "image/jpeg",
+      jpeg: "image/jpeg",
+      png: "image/png",
+      webp: "image/webp",
+      gif: "image/gif",
+    };
+    const resolvedMime =
+      file.type && file.type !== "application/octet-stream"
+        ? file.type
+        : inferredMimeByExt[ext] || file.type || "application/octet-stream";
+    const isImage = resolvedMime.startsWith("image/");
 
     // Extract text for PDF, DOCX, XLSX, CSV, TXT, MD, and code files
     const extractedText = isImage
       ? ""
-      : await extractDocumentText(buffer, file.type, file.name);
+      : await extractDocumentText(buffer, resolvedMime, file.name);
 
     const supabase = await createServerSupabase();
     const user = supabase ? (await supabase.auth.getUser()).data.user : null;
@@ -59,7 +72,7 @@ export async function POST(req: NextRequest) {
 
       const { error: uploadErr } = await supabase.storage
         .from("attachments")
-        .upload(storagePath, buffer, { contentType: file.type, upsert: false });
+        .upload(storagePath, buffer, { contentType: resolvedMime, upsert: false });
 
       if (!uploadErr) {
         const { data: signed } = await supabase.storage
@@ -127,7 +140,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       id: documentId ?? crypto.randomUUID(),
       name: file.name,
-      mimeType: file.type || "application/octet-stream",
+      mimeType: resolvedMime,
       sizeBytes: file.size,
       storagePath,
       signedUrl,
@@ -135,7 +148,7 @@ export async function POST(req: NextRequest) {
       indexedChunks: chunkCount,
       extractedText: extractedText.slice(0, 24000),
       base64Data: isImage
-        ? `data:${file.type};base64,${buffer.toString("base64")}`
+        ? `data:${resolvedMime};base64,${buffer.toString("base64")}`
         : undefined,
     });
   } catch (err) {

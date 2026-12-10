@@ -113,7 +113,12 @@ async function discoverOpenAICompatCandidates(
   const listedSet = new Set(listedIds);
   const prioritized =
     listedIds.length > 0
-      ? def.priorityModels.filter((id) => listedSet.has(id) || id === "openrouter/free")
+      ? def.priorityModels.filter(
+          (id) =>
+            listedSet.has(id) ||
+            id === "openrouter/free" ||
+            id === "command-a-vision-07-2025"
+        )
       : [...def.priorityModels];
 
   // For OpenRouter, prefer `:free` discovered models next so zero-credit keys still surface working models

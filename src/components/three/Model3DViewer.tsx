@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import {
@@ -533,8 +533,13 @@ export function Model3DViewer({
 
       if (ext === "glb" || ext === "gltf") {
         const loader = new GLTFLoader();
-        const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) => {
-          loader.parse(buffer, "", resolve, reject);
+        const gltf = await new Promise<GLTF>((resolve, reject) => {
+          loader.parse(
+            buffer,
+            "",
+            (parsed) => resolve(parsed),
+            (err) => reject(err)
+          );
         });
         loadedRoot = gltf.scene;
       } else if (ext === "obj") {
