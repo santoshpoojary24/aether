@@ -320,7 +320,7 @@ export async function* streamFromProvider(
       });
     };
 
-    let responseStream;
+    let responseStream: Awaited<ReturnType<typeof openStream>> | undefined;
     let useThinking = opts.enableThinking;
     let useSearch = enableGoogleSearch;
 
@@ -345,26 +345,23 @@ export async function* streamFromProvider(
         }
       } else if (status === 400) {
         // 2. Graceful fallback if model rejects thinkingConfig or combining functionDeclarations + googleSearch
-        let recovered = false;
         if (useThinking) {
           try {
             useThinking = false;
             responseStream = await openStream(activeSurface, false, useSearch);
-            recovered = true;
           } catch {
             // Try next fallback
           }
         }
-        if (!recovered && useSearch && functionDeclarations.length > 0) {
+        if (!responseStream && useSearch && functionDeclarations.length > 0) {
           try {
             useSearch = false;
             responseStream = await openStream(activeSurface, useThinking, false);
-            recovered = true;
           } catch {
-            // Try without thinking too
+            // Fall through to error check below
           }
         }
-        if (!recovered) {
+        if (!responseStream) {
           yield {
             type: "error",
             error: `Gemini (${activeSurface}) error: ${(err as Error)?.message || String(err)}`,
@@ -378,6 +375,14 @@ export async function* streamFromProvider(
         };
         return;
       }
+    }
+
+    if (!responseStream) {
+      yield {
+        type: "error",
+        error: `Gemini (${activeSurface}) error: Unable to open response stream.`,
+      };
+      return;
     }
 
     const pendingCalls: Array<{ id: string; name: string; args: Record<string, unknown> }> = [];

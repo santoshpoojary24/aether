@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { GenerateContentResponse } from "@google/genai";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { createGeminiClient } from "@/lib/ai/gemini-client";
 import { getGeminiApiKey } from "@/lib/ai/gemini-config";
@@ -41,7 +42,7 @@ export async function POST(req: NextRequest) {
 
     const promptText = `Generate a concise 3-5 word title for a chat starting with this prompt. Return ONLY the title without quotes or punctuation:\n\n${String(message).slice(0, 400)}`;
 
-    let response;
+    let response: GenerateContentResponse;
     try {
       response = await sdk.client.models.generateContent({
         model: modelId,
