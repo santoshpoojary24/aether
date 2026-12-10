@@ -73,7 +73,7 @@ async function discoverOpenAICompatCandidates(
     }
   }
 
-  let listedIds: string[] = [];
+  const listedIds: string[] = [];
   try {
     const res = await fetch(def.modelsUrl, {
       headers: {
