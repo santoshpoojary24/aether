@@ -39,7 +39,7 @@ import {
   Check,
 } from "lucide-react";
 import { useChatStore } from "@/store/useChatStore";
-import { getModelConfig } from "@/lib/ai/models";
+import { getModelConfig, PROVIDER_DISPLAY_NAMES } from "@/lib/ai/models";
 import { resolveActiveThread } from "@/lib/chat/tree";
 import { estimateHistoryTokens } from "@/lib/chat/tokens";
 import { extractArtifactsFromMessage } from "@/lib/artifacts/parser";
